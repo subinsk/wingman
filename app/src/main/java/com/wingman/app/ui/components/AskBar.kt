@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wingman.app.R
+import com.wingman.app.ai.MAX_INPUT_CHARS
 import com.wingman.app.ui.theme.ChipBorder
 import com.wingman.app.ui.theme.Ground
 import com.wingman.app.ui.theme.Hairline
@@ -53,7 +54,7 @@ const val NO_MODEL_PLACEHOLDER = "Import model to enable AI"
 /**
  * The chat-style input bar pinned to the bottom of Home and Chat.
  * The mic button from the mockups is hidden until voice input lands (v2). [focusRequester] lets a screen focus
- * the field (Chat does when opened from the widget's "+").
+ * the field (Chat does when opened from the widget's "+"). Without a model, Home shows [AskBarLauncher] instead.
  */
 @Composable
 fun AskBar(
@@ -64,12 +65,16 @@ fun AskBar(
     enabled: Boolean = true,
     placeholder: String = ASK_PLACEHOLDER,
     focusRequester: FocusRequester? = null,
+    /** False while a message is with the model: the field stays usable, sending waits. */
+    sendEnabled: Boolean = true,
+    /** Longer input is cut off (a pasted wall of text would overflow the model's context). */
+    maxLength: Int = MAX_INPUT_CHARS,
 ) {
-    val canSend = enabled && value.isNotBlank()
+    val canSend = enabled && sendEnabled && value.isNotBlank()
     AskBarFrame(modifier) {
         BasicTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { onValueChange(it.take(maxLength)) },
             enabled = enabled,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),

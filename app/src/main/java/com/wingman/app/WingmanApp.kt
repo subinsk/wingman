@@ -43,7 +43,8 @@ class WingmanApp : Application(), Configuration.Provider {
         // full re-arm needed here; otherwise per-task reschedules, system broadcasts and the sweep keep up, and
         // an alarm or a notification button waking the process doesn't re-arm everything.
         appScope.launch { if (scheduler.alarmsMayBeMissing()) scheduler.rescheduleAll() }
-        ReminderSweepWorker.schedule(this)
+        // Off the main thread: the first WorkManager call opens its database, which would delay the first frame.
+        appScope.launch { ReminderSweepWorker.schedule(this@WingmanApp) }
         // Labels may have gone stale while the process was dead (a missed midnight run, a reboot).
         widgetUpdater.requestRefresh()
         appScope.launch { WidgetPreviews.publishIfNeeded(this@WingmanApp) }

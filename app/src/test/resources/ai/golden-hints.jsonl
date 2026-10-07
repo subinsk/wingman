@@ -1,0 +1,977 @@
+{"input": "Remind me to call the plumber tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "Dentist appointment on 14th October at 4:30 pm", "now": "2026-10-07T14:30", "hints": "14th october = 2026-10-14; 4:30 pm = 16:30"}
+{"input": "Pay the internet bill next Friday", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "Submit the expense report by end of month", "now": "2026-10-07T14:30", "hints": "end of month = 2026-10-31"}
+{"input": "in 3 days remind me to return the library book", "now": "2026-10-07T14:30", "hints": "in 3 days = 2026-10-10"}
+{"input": "kal 5 baje bank jana hai", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; 5 baje = 17:00"}
+{"input": "parso subah doodh wale ko paise dene hai", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09; subah = 09:00"}
+{"input": "Buy a new pressure cooker sometime", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "Call Sharma ji at 11 tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; at 11 = 11:00"}
+{"input": "pick up dry cleaning tonight", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07; tonight = 21:00"}
+{"input": "Water the plants every day at 7 am", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; 7 am = 07:00; repeats = DAILY"}
+{"input": "yoga class every tuesday, thursday and saturday at 6:30 am", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-08; 6:30 am = 06:30; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "pay society maintenance on the 10th of every month", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-10; repeats = MONTHLY:10"}
+{"input": "credit card bill on the last day of every month", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "Wedding anniversary every year on 22 November", "now": "2026-10-07T14:30", "hints": "22 november = 2026-11-22; repeats = YEARLY:11-22"}
+{"input": "har mahine ki 7 tarikh ko SIP ka paisa daalna", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = MONTHLY:7"}
+{"input": "take out the garbage every sunday and wednesday night", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; night = 21:00; repeats = WEEKLY:WED,SUN"}
+{"input": "roz raat 10 baje BP ki dawai", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; 10 baje = 22:00; repeats = DAILY"}
+{"input": "Car service every year on 5 March, remind me 7 days before", "now": "2026-10-07T14:30", "hints": "5 march = 2027-03-05; repeats = YEARLY:03-05"}
+{"input": "Pay rent on the 5th every month", "now": "2026-12-28T09:15", "hints": "first due = 2027-01-05; repeats = MONTHLY:5"}
+{"input": "bread expires on saturday", "now": "2026-10-07T14:30", "hints": "saturday = 2026-10-10"}
+{"input": "Milk packet expires tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "cough syrup expires on 15/01/2027", "now": "2026-10-07T14:30", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "My driving licence expires on 3 March 2027", "now": "2026-10-07T14:30", "hints": "3 march 2027 = 2027-03-03"}
+{"input": "paneer ki expiry parso hai", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09"}
+{"input": "DTH recharge on the 20th", "now": "2026-10-07T14:30", "hints": "the 20th = 2026-10-20"}
+{"input": "agle mahine ki 2 tarikh ko bijli ka bill bharna hai", "now": "2027-02-24T11:00", "hints": "2 tarikh = 2027-03-02"}
+{"input": "Car insurance renewal due on 18 Dec, important", "now": "2026-10-07T14:30", "hints": "18 dec = 2026-12-18"}
+{"input": "end of month tak passport size photos banwane hai", "now": "2026-12-28T09:15", "hints": "end of month = 2026-12-31"}
+{"input": "PAN card update karna hai 15 november tak, urgent", "now": "2026-10-07T14:30", "hints": "15 november = 2026-11-15"}
+{"input": "paid the rent", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "kal light bill bhar diya", "now": "2026-10-07T14:30", "hints": "kal (past) = 2026-10-06"}
+{"input": "booked the gas cylinder", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "LIC premium ho gaya", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "passport renewal done finally", "now": "2026-12-28T09:15", "hints": ""}
+{"input": "remind me about rent tomorrow evening", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; evening = 18:00"}
+{"input": "recharge wala reminder parso subah dena", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09; subah = 09:00"}
+{"input": "remind me about the LIC premium on Monday", "now": "2026-10-07T14:30", "hints": "monday = 2026-10-12"}
+{"input": "remind me about maid salary tomorrow morning", "now": "2026-11-14T22:30", "hints": "tomorrow/kal = 2026-11-15; morning = 09:00"}
+{"input": "move the electricity bill to the 3rd", "now": "2026-10-07T14:30", "hints": "the 3rd = 2026-11-03"}
+{"input": "mark LIC premium as important", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "passport renewal ka date 10 january kar do", "now": "2026-10-07T14:30", "hints": "10 january = 2027-01-10"}
+{"input": "push the water bill by a week", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "gas cylinder booking ka time shaam 6 baje kar do", "now": "2026-11-14T22:30", "hints": "6 baje = 18:00"}
+{"input": "delete the curd reminder", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "cancel the gas cylinder task", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "remove the recharge one", "now": "2027-02-24T11:00", "hints": ""}
+{"input": "what's due this week?", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "aaj kya karna hai", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07"}
+{"input": "anything overdue?", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "agle hafte kya due hai", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "show me everything on my list", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "bill paid", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "move the bill to friday", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "remind me about the salary and the bill tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "paid the broadband bill", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "delete the dentist appointment", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "gym wala task hata do", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "paid the rent, and add buy groceries tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "electricity bill bhar diya, water bill ko 20 tarikh kar do", "now": "2026-10-07T14:30", "hints": "20 tarikh = 2026-10-20"}
+{"input": "curd is finished so delete it, and add new curd expiring on friday", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "recharge my mom's fone on satrday", "now": "2026-10-07T14:30", "hints": "satrday = 2026-10-10"}
+{"input": "pyed the rnt", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "paneer expirs on thrusday", "now": "2026-10-07T14:30", "hints": "thrusday = 2026-10-08"}
+{"input": "asdfgh qwerty", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "what's the capital of France?", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "hmm ok", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "kal subah gas cylinder book karna", "now": "2026-10-30T20:00", "hints": "tomorrow/kal = 2026-10-31; subah = 09:00"}
+{"input": "next friday doctor checkup", "now": "2027-02-24T11:00", "hints": "friday = 2027-02-26"}
+{"input": "electrician kal 4 baje aayega yaad dila dena", "now": "2026-10-08T09:15", "hints": "tomorrow/kal = 2026-10-09; 4 baje = 16:00"}
+{"input": "hey can you remind me to return the library books day after tomorrow", "now": "2026-10-14T13:05", "hints": "parso = 2026-10-16"}
+{"input": "evry weekday 830 am bp tablet", "now": "2026-10-10T22:40", "hints": ""}
+{"input": "roz raat 10 baje plants ko paani dena hai", "now": "2026-11-06T01:15", "hints": "first due = 2026-11-06; 10 baje = 22:00; repeats = DAILY"}
+{"input": "my SIP of 5k gets debited on the 10th every month, remind me a day before", "now": "2026-10-08T09:15", "hints": "first due = 2026-10-10; repeats = MONTHLY:10"}
+{"input": "har mahine ke last din society maintenance bharna hai", "now": "2026-10-31T23:10", "hints": ""}
+{"input": "mummy ka bday 14 feb ko hota hai har saal yaad dilana", "now": "2026-11-01T08:45", "hints": "14 feb = 2027-02-14"}
+{"input": "parents anniversary 3rd december, remind me 2 days before every year", "now": "2026-10-16T18:20", "hints": "3rd december = 2026-12-03"}
+{"input": "paneer expires on 15th", "now": "2026-10-12T07:30", "hints": "15th = 2026-10-15"}
+{"input": "doodh kal expire ho jayega", "now": "2026-10-18T11:00", "hints": "tomorrow/kal = 2026-10-19"}
+{"input": "cc bil 18450 due on 2nd dec", "now": "2026-11-25T20:00", "hints": "2nd dec = 2026-12-02"}
+{"input": "passport expires on 20 aug 2027, remind me 60 days before", "now": "2027-03-01T07:50", "hints": "20 aug 2027 = 2027-08-20"}
+{"input": "paid the elec bil", "now": "2026-10-12T07:30", "hints": ""}
+{"input": "aaj ka gym ho gaya", "now": "2026-10-14T08:10", "hints": "today = 2026-10-14"}
+{"input": "snooze the insurance one till saturday", "now": "2026-10-14T13:05", "hints": "saturday = 2026-10-17"}
+{"input": "plumber wala kal subah tak tal do", "now": "2026-10-16T18:20", "hints": "tomorrow/kal = 2026-10-17; subah = 09:00"}
+{"input": "remind me about calling mom in an hour", "now": "2026-10-16T18:20", "hints": ""}
+{"input": "move rent to 3rd", "now": "2026-10-31T23:10", "hints": "3rd = 2026-11-03"}
+{"input": "dentist wala 5:30 kar do", "now": "2026-10-18T11:00", "hints": ""}
+{"input": "delete the diwali shopping reminder", "now": "2026-10-20T10:00", "hints": ""}
+{"input": "what do i have today", "now": "2026-10-12T07:30", "hints": "today = 2026-10-12"}
+{"input": "is hafte kya kya hai", "now": "2026-10-14T13:05", "hints": ""}
+{"input": "anythng overdue??", "now": "2026-10-20T10:00", "hints": ""}
+{"input": "kal ka kya scene hai", "now": "2026-10-18T21:30", "hints": "tomorrow/kal = 2026-10-19"}
+{"input": "show me everything on my list", "now": "2026-11-01T08:45", "hints": ""}
+{"input": "agle hafte ka list dikhao", "now": "2026-10-16T18:20", "hints": ""}
+{"input": "what all is due this month", "now": "2026-11-25T20:00", "hints": ""}
+{"input": "bill bhar diya", "now": "2026-10-12T21:00", "hints": ""}
+{"input": "dat thing is done", "now": "2026-10-14T13:05", "hints": ""}
+{"input": "snooz it 2 tmrw", "now": "2026-10-16T18:20", "hints": "tomorrow/kal = 2026-10-17"}
+{"input": "rahul ko call kar liya", "now": "2026-10-14T10:00", "hints": ""}
+{"input": "medicine refill ho gaya", "now": "2026-10-18T11:00", "hints": ""}
+{"input": "move it to friday", "now": "2026-10-12T07:30", "hints": "friday = 2026-10-16"}
+{"input": "doctor wala next week kar do", "now": "2026-10-19T09:00", "hints": ""}
+{"input": "delte the remindr", "now": "2026-10-20T10:00", "hints": ""}
+{"input": "uska time 6 baje kar do", "now": "2026-10-18T11:00", "hints": "6 baje = 18:00"}
+{"input": "insurance renewed", "now": "2026-10-21T19:45", "hints": ""}
+{"input": "mark passport renewl as done", "now": "2026-10-14T13:05", "hints": ""}
+{"input": "gas booking wala delete kar do", "now": "2026-11-25T20:00", "hints": ""}
+{"input": "snooze the dentist reminder to monday", "now": "2026-10-16T18:20", "hints": "monday = 2026-10-19"}
+{"input": "car ka PUC ho gaya", "now": "2026-10-22T09:30", "hints": ""}
+{"input": "move the school fees reminder to the 10th", "now": "2026-10-08T09:15", "hints": "the 10th = 2026-10-10"}
+{"input": "aadhaar update wala kab hai", "now": "2026-11-01T08:45", "hints": ""}
+{"input": "done with yoga class", "now": "2026-10-14T13:05", "hints": ""}
+{"input": "emi paid", "now": "2026-10-16T18:20", "hints": ""}
+{"input": "lol", "now": "2026-10-10T22:40", "hints": ""}
+{"input": "whats d weather in pune today", "now": "2026-10-14T08:10", "hints": "today = 2026-10-14"}
+{"input": "tell me a joke", "now": "2026-10-31T23:10", "hints": ""}
+{"input": "asdfghjkl", "now": "2026-11-06T01:15", "hints": ""}
+{"input": "tum kaun ho yaar", "now": "2026-12-31T21:30", "hints": ""}
+{"input": "ok thanks", "now": "2027-01-29T10:10", "hints": ""}
+{"input": "who won the match yesterday", "now": "2027-08-14T15:00", "hints": ""}
+{"input": "paid rent and wifi bill", "now": "2026-11-01T08:45", "hints": ""}
+{"input": "kal subah 9 baje gas booking karni hai aur parso shaam dhobi se kapde lene hai", "now": "2026-10-14T13:05", "hints": "parso = 2026-10-16; 9 baje = 09:00"}
+{"input": "gym done, snooze plumber to sunday", "now": "2026-10-16T18:20", "hints": "sunday = 2026-10-18"}
+{"input": "milk bread n paneer all expire on fri", "now": "2026-10-14T13:05", "hints": "fri = 2026-10-16"}
+{"input": "delete the diwali shopping one and add fix leaking tap this weekend", "now": "2026-10-14T13:05", "hints": ""}
+{"input": "hey can you remind me to pay school fees on the 1st of next month and also remind me to do web check-in on the 12th at 6am", "now": "2026-10-20T10:00", "hints": "the 1st = 2026-11-01; 6am = 06:00"}
+{"input": "electricity bill bhar diya, water bill kal tak snooze karo", "now": "2026-10-12T21:00", "hints": "kal (past) = 2026-10-11"}
+{"input": "add buy diwali gifts by friday and call didi tonite 9", "now": "2026-10-14T13:05", "hints": "friday = 2026-10-16"}
+{"input": "dog vaccine next tuesday at 11 and car PUC expires end of month", "now": "2026-10-22T09:30", "hints": "end of month = 2026-10-31; tuesday = 2026-10-27; at 11 = 11:00"}
+{"input": "tap theek ho gaya, electrician wala hata do", "now": "2026-10-17T10:00", "hints": ""}
+{"input": "whats due tomorrow? also add buy bread tomorrow morning", "now": "2026-10-18T21:30", "hints": "tomorrow/kal = 2026-10-19; morning = 09:00"}
+{"input": "pay emi on 5th evry month, sip 10th n cc bill 18th every month", "now": "2026-10-08T09:15", "hints": "first due = 2026-10-18; repeats = MONTHLY:18"}
+{"input": "next weekend clean the balcony", "now": "2026-10-18T11:00", "hints": ""}
+{"input": "coming monday ko car service ke liye dena hai", "now": "2026-10-16T18:20", "hints": "monday = 2026-10-19"}
+{"input": "doctor follow up in two weeks", "now": "2026-10-28T12:15", "hints": ""}
+{"input": "15 tarikh ko bijli ka bill bharna hai", "now": "2026-10-20T10:00", "hints": "15 tarikh = 2026-11-15"}
+{"input": "agle mahine 5 ko car ka insurance renew karna hai", "now": "2026-12-12T16:00", "hints": ""}
+{"input": "aaj raat dawai leni hai yaad dilana", "now": "2026-10-14T13:05", "hints": "today = 2026-10-14; raat = 21:00"}
+{"input": "submit expense claims at work by end of this week", "now": "2026-10-13T11:00", "hints": ""}
+{"input": "web check-in opens tonight 11, remind me", "now": "2026-11-06T01:15", "hints": "today = 2026-11-06; tonight = 21:00"}
+{"input": "tmrw noon call the insurance guy", "now": "2026-10-31T23:10", "hints": "tomorrow/kal = 2026-11-01"}
+{"input": "gym tmrw at 7", "now": "2026-10-12T07:30", "hints": "tomorrow/kal = 2026-10-13; at 7 = 19:00"}
+{"input": "pick up dry cleaning today half past 6", "now": "2026-10-14T13:05", "hints": "today = 2026-10-14"}
+{"input": "drop kids @ school tmrw quarter to 9", "now": "2026-10-15T22:00", "hints": "tomorrow/kal = 2026-10-16"}
+{"input": "parent teacher meeting on monday 6:30pm", "now": "2026-10-16T18:20", "hints": "monday = 2026-10-19; 6:30pm = 18:30"}
+{"input": "agle mahine car ki servicing karwani hai", "now": "2026-10-20T10:00", "hints": ""}
+{"input": "gym wala reminder hata do", "now": "2026-10-19T09:00", "hints": ""}
+{"input": "pay society maintenance on 1st of next month", "now": "2028-02-29T19:00", "hints": "1st = 2028-03-01"}
+{"input": "electricity bill due end of month", "now": "2028-02-28T10:00", "hints": "end of month = 2028-02-29"}
+{"input": "wife's birthday is tomorrow, 29 feb - remind me every year", "now": "2028-02-28T10:00", "hints": "29 feb = 2028-02-29; tomorrow/kal = 2028-02-29"}
+{"input": "kal shaam 7 baje doctor ka follow up hai", "now": "2028-02-28T22:30", "hints": "tomorrow/kal = 2028-02-29; 7 baje = 19:00"}
+{"input": "happy new year in advance!! remind me to pay rent on 5th", "now": "2026-12-31T21:30", "hints": "5th = 2027-01-05"}
+{"input": "kal subah gym jaana hai yaad dila dena", "now": "2027-01-01T00:20", "hints": "tomorrow/kal = 2027-01-02; subah = 09:00"}
+{"input": "agle saal se roz subah 6 baje walk pe jaana hai", "now": "2026-12-31T21:30", "hints": "first due = 2026-12-31; 6 baje = 06:00; repeats = DAILY"}
+{"input": "gym every mon wed fri 6am", "now": "2027-01-29T10:10", "hints": "first due = 2027-01-29; 6am = 06:00; repeats = WEEKLY:MON,WED,FRI"}
+{"input": "har sunday subah car wash", "now": "2027-03-01T07:50", "hints": "first due = 2027-03-07; subah = 09:00; repeats = WEEKLY:SUN"}
+{"input": "remind me to call nani every friday n monday evening", "now": "2027-04-30T12:00", "hints": "first due = 2027-04-30; evening = 18:00; repeats = WEEKLY:MON,FRI"}
+{"input": "yoga every saturday and sunday 8am", "now": "2027-06-05T23:45", "hints": "first due = 2027-06-05; 8am = 08:00; repeats = WEEKLY:SAT,SUN"}
+{"input": "har mahine 7 tarikh ko maid ki salary deni hai", "now": "2027-08-14T15:00", "hints": "first due = 2027-09-07; repeats = MONTHLY:7"}
+{"input": "on the 1st of every month pay the society maintenance", "now": "2027-07-31T08:00", "hints": "first due = 2027-08-01; repeats = MONTHLY:1"}
+{"input": "evry mrng thyroid tablet b4 breakfast", "now": "2027-09-30T22:00", "hints": ""}
+{"input": "har mahine end mein credit card ka bill bharna", "now": "2027-05-19T09:40", "hints": ""}
+{"input": "my car insurance renews every year on 12 march, remind me a week before", "now": "2027-03-01T07:50", "hints": "12 march = 2027-03-12; repeats = YEARLY:03-12"}
+{"input": "riya ka bday 9 nov ko hai, wish karna hai", "now": "2026-11-01T08:45", "hints": "9 nov = 2026-11-09"}
+{"input": "fridge warrenty expires 3 jan 27", "now": "2026-11-30T16:30", "hints": "3 jan = 2027-01-03"}
+{"input": "aadhaar mein address update karwana hai is saturday", "now": "2026-11-25T20:00", "hints": "saturday = 2026-11-28"}
+{"input": "gas ka bill 850 rs parso tak bharna hai", "now": "2026-11-30T16:30", "hints": "parso = 2026-12-02"}
+{"input": "home loan EMI 32000 due on the 5th", "now": "2027-01-29T10:10", "hints": "the 5th = 2027-02-05"}
+{"input": "renew driving licence, it expires on 18 june", "now": "2027-04-30T12:00", "hints": "18 june = 2027-06-18"}
+{"input": "remnd me 2 pick up medicnes frm chemist tmrw", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11"}
+{"input": "yaar kal shaam 6 baje gym jana h pakka yaad dilana", "now": "2027-06-05T23:45", "hints": "tomorrow/kal = 2027-06-06; 6 baje = 18:00"}
+{"input": "bday wishs for anil on 22nd pls", "now": "2027-08-14T15:00", "hints": "22nd = 2027-08-22"}
+{"input": "ok so remind me to um book the gas cylinder like tomorrow afternoon i guess", "now": "2027-09-30T22:00", "hints": "tomorrow/kal = 2027-10-01; afternoon = 14:00"}
+{"input": "lib book retrn due 21st", "now": "2027-05-19T09:40", "hints": "21st = 2027-05-21"}
+{"input": "milk wala reminder parso tak aage kar do", "now": "2026-10-18T11:00", "hints": "parso = 2026-10-20"}
+{"input": "dawai le li", "now": "2027-05-19T09:40", "hints": ""}
+{"input": "rent wala 7 tarikh kar do", "now": "2027-06-05T23:45", "hints": "7 tarikh = 2027-06-07"}
+{"input": "make the insurance one high priority", "now": "2027-03-01T07:50", "hints": ""}
+{"input": "remind me tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "call mom today", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07"}
+{"input": "tonight take out the trash", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07"}
+{"input": "kal doctor ke paas jana", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "kal bill bhar diya", "now": "2026-10-07T14:30", "hints": "kal (past) = 2026-10-06"}
+{"input": "kal maine payment kiya tha", "now": "2026-10-07T14:30", "hints": "kal (past) = 2026-10-06"}
+{"input": "parso party hai", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09"}
+{"input": "day after tomorrow dentist", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09"}
+{"input": "tomorow meeting", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "tmrw at 5 pm gym", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2026-10-07T14:30", "hints": "monday = 2026-10-12"}
+{"input": "tue standup", "now": "2026-10-07T14:30", "hints": "tue = 2026-10-13"}
+{"input": "wednesday wala kaam", "now": "2026-10-07T14:30", "hints": "wednesday = 2026-10-14"}
+{"input": "wednesdy laundry", "now": "2026-10-07T14:30", "hints": "wednesdy = 2026-10-14"}
+{"input": "thursday at 10", "now": "2026-10-07T14:30", "hints": "thursday = 2026-10-08; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2026-10-07T14:30", "hints": "thurs = 2026-10-08"}
+{"input": "thrusday call", "now": "2026-10-07T14:30", "hints": "thrusday = 2026-10-08"}
+{"input": "thu dinner", "now": "2026-10-07T14:30", "hints": "thu = 2026-10-08"}
+{"input": "friday movie", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "satrday cleaning", "now": "2026-10-07T14:30", "hints": "satrday = 2026-10-10"}
+{"input": "saturdy cleaning", "now": "2026-10-07T14:30", "hints": "saturdy = 2026-10-10"}
+{"input": "saturday shopping", "now": "2026-10-07T14:30", "hints": "saturday = 2026-10-10"}
+{"input": "sun brunch", "now": "2026-10-07T14:30", "hints": "sun = 2026-10-11"}
+{"input": "sunday 9 am church", "now": "2026-10-07T14:30", "hints": "sunday = 2026-10-11; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2026-10-07T14:30", "hints": "in 3 days = 2026-10-10"}
+{"input": "in 1 day", "now": "2026-10-07T14:30", "hints": "in 1 day = 2026-10-08"}
+{"input": "5 din baad bill", "now": "2026-10-07T14:30", "hints": "5 din baad = 2026-10-12"}
+{"input": "10 din mein exam", "now": "2026-10-07T14:30", "hints": "10 din mein = 2026-10-17"}
+{"input": "the 20th rent", "now": "2026-10-07T14:30", "hints": "the 20th = 2026-10-20"}
+{"input": "pay rent on the 1st", "now": "2026-10-07T14:30", "hints": "the 1st = 2026-11-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2026-10-07T14:30", "hints": "20 tarikh = 2026-10-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2026-10-07T14:30", "hints": "5 tarikh = 2026-11-05"}
+{"input": "next month on the 3rd", "now": "2026-10-07T14:30", "hints": "the 3rd = 2026-11-03"}
+{"input": "on the 31st", "now": "2026-10-07T14:30", "hints": "the 31st = 2026-10-31"}
+{"input": "end of month report", "now": "2026-10-07T14:30", "hints": "end of month = 2026-10-31"}
+{"input": "month end closing", "now": "2026-10-07T14:30", "hints": "end of month = 2026-10-31"}
+{"input": "mahine ke end tak", "now": "2026-10-07T14:30", "hints": "end of month = 2026-10-31"}
+{"input": "last day of this month", "now": "2026-10-07T14:30", "hints": "end of month = 2026-10-31"}
+{"input": "15 november wedding", "now": "2026-10-07T14:30", "hints": "15 november = 2026-11-15"}
+{"input": "15th nov wedding", "now": "2026-10-07T14:30", "hints": "15th nov = 2026-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2026-10-07T14:30", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2026-10-07T14:30", "hints": "november 15th = 2026-11-15"}
+{"input": "on 3 march", "now": "2026-10-07T14:30", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2026-10-07T14:30", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2026-10-07T14:30", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2026-10-07T14:30", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2026-10-07T14:30", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2026-10-07T14:30", "hints": "1 jan = 2027-01-01"}
+{"input": "15/01/2027 visa", "now": "2026-10-07T14:30", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2026-10-07T14:30", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08"}
+{"input": "decide by friday", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "5 pm call", "now": "2026-10-07T14:30", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2026-10-07T14:30", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2026-10-07T14:30", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2026-10-07T14:30", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2026-10-07T14:30", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2026-10-07T14:30", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2026-10-07T14:30", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2026-10-07T14:30", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2026-10-07T14:30", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2026-10-07T14:30", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2026-10-07T14:30", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2026-10-07T14:30", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2026-10-07T14:30", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2026-10-07T14:30", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "at 5th", "now": "2026-10-07T14:30", "hints": "5th = 2026-11-05"}
+{"input": "at 11:45", "now": "2026-10-07T14:30", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2026-10-07T14:30", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2026-10-07T14:30", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2026-10-07T14:30", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2026-10-07T14:30", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2026-10-07T14:30", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2026-10-07T14:30", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2026-10-07T14:30", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2026-10-07T14:30", "hints": "3rd december = 2026-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2026-10-07T14:30", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2026-10-07T14:30", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2026-10-07T14:30", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-08; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-08; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-09; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-11; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-10; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2026-10-07T14:30", "hints": "first due = 2026-10-07; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2026-10-07T14:30", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2026-10-07T14:30", "hints": "5th = 2026-11-05"}
+{"input": "every 2nd and 4th saturday", "now": "2026-10-07T14:30", "hints": "2nd = 2026-11-02; first due = 2026-10-10; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2026-10-07T14:30", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2026-10-07T14:30", "hints": "tomorrow/kal = 2026-10-08; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2026-10-07T14:30", "hints": "parso = 2026-10-09; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2026-10-07T14:30", "hints": "today = 2026-10-07; raat = 21:00"}
+{"input": "friday evening", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09; evening = 18:00"}
+{"input": "next friday", "now": "2026-10-07T14:30", "hints": "friday = 2026-10-09"}
+{"input": "monday ko 11 baje", "now": "2026-10-07T14:30", "hints": "monday = 2026-10-12; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01"}
+{"input": "call mom today", "now": "2026-10-31T20:00", "hints": "today = 2026-10-31"}
+{"input": "tonight take out the trash", "now": "2026-10-31T20:00", "hints": "today = 2026-10-31; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2026-10-31T20:00", "hints": "today = 2026-10-31"}
+{"input": "kal doctor ke paas jana", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01"}
+{"input": "kal bill bhar diya", "now": "2026-10-31T20:00", "hints": "kal (past) = 2026-10-30"}
+{"input": "kal maine payment kiya tha", "now": "2026-10-31T20:00", "hints": "kal (past) = 2026-10-30"}
+{"input": "parso party hai", "now": "2026-10-31T20:00", "hints": "parso = 2026-11-02"}
+{"input": "day after tomorrow dentist", "now": "2026-10-31T20:00", "hints": "parso = 2026-11-02"}
+{"input": "tomorow meeting", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01"}
+{"input": "tmrw at 5 pm gym", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2026-10-31T20:00", "hints": "monday = 2026-11-02"}
+{"input": "tue standup", "now": "2026-10-31T20:00", "hints": "tue = 2026-11-03"}
+{"input": "wednesday wala kaam", "now": "2026-10-31T20:00", "hints": "wednesday = 2026-11-04"}
+{"input": "wednesdy laundry", "now": "2026-10-31T20:00", "hints": "wednesdy = 2026-11-04"}
+{"input": "thursday at 10", "now": "2026-10-31T20:00", "hints": "thursday = 2026-11-05; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2026-10-31T20:00", "hints": "thurs = 2026-11-05"}
+{"input": "thrusday call", "now": "2026-10-31T20:00", "hints": "thrusday = 2026-11-05"}
+{"input": "thu dinner", "now": "2026-10-31T20:00", "hints": "thu = 2026-11-05"}
+{"input": "friday movie", "now": "2026-10-31T20:00", "hints": "friday = 2026-11-06"}
+{"input": "satrday cleaning", "now": "2026-10-31T20:00", "hints": "satrday = 2026-11-07"}
+{"input": "saturdy cleaning", "now": "2026-10-31T20:00", "hints": "saturdy = 2026-11-07"}
+{"input": "saturday shopping", "now": "2026-10-31T20:00", "hints": "saturday = 2026-11-07"}
+{"input": "sun brunch", "now": "2026-10-31T20:00", "hints": "sun = 2026-11-01"}
+{"input": "sunday 9 am church", "now": "2026-10-31T20:00", "hints": "sunday = 2026-11-01; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2026-10-31T20:00", "hints": "in 3 days = 2026-11-03"}
+{"input": "in 1 day", "now": "2026-10-31T20:00", "hints": "in 1 day = 2026-11-01"}
+{"input": "5 din baad bill", "now": "2026-10-31T20:00", "hints": "5 din baad = 2026-11-05"}
+{"input": "10 din mein exam", "now": "2026-10-31T20:00", "hints": "10 din mein = 2026-11-10"}
+{"input": "the 20th rent", "now": "2026-10-31T20:00", "hints": "the 20th = 2026-11-20"}
+{"input": "pay rent on the 1st", "now": "2026-10-31T20:00", "hints": "the 1st = 2026-11-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2026-10-31T20:00", "hints": "20 tarikh = 2026-11-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2026-10-31T20:00", "hints": "5 tarikh = 2026-11-05"}
+{"input": "next month on the 3rd", "now": "2026-10-31T20:00", "hints": "the 3rd = 2026-11-03"}
+{"input": "on the 31st", "now": "2026-10-31T20:00", "hints": "the 31st = 2026-10-31"}
+{"input": "end of month report", "now": "2026-10-31T20:00", "hints": "end of month = 2026-10-31"}
+{"input": "month end closing", "now": "2026-10-31T20:00", "hints": "end of month = 2026-10-31"}
+{"input": "mahine ke end tak", "now": "2026-10-31T20:00", "hints": "end of month = 2026-10-31"}
+{"input": "last day of this month", "now": "2026-10-31T20:00", "hints": "end of month = 2026-10-31"}
+{"input": "15 november wedding", "now": "2026-10-31T20:00", "hints": "15 november = 2026-11-15"}
+{"input": "15th nov wedding", "now": "2026-10-31T20:00", "hints": "15th nov = 2026-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2026-10-31T20:00", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2026-10-31T20:00", "hints": "november 15th = 2026-11-15"}
+{"input": "on 3 march", "now": "2026-10-31T20:00", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2026-10-31T20:00", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2026-10-31T20:00", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2026-10-31T20:00", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2026-10-31T20:00", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2026-10-31T20:00", "hints": "1 jan = 2027-01-01"}
+{"input": "15/01/2027 visa", "now": "2026-10-31T20:00", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2026-10-31T20:00", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01"}
+{"input": "decide by friday", "now": "2026-10-31T20:00", "hints": "friday = 2026-11-06"}
+{"input": "5 pm call", "now": "2026-10-31T20:00", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2026-10-31T20:00", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2026-10-31T20:00", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2026-10-31T20:00", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2026-10-31T20:00", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2026-10-31T20:00", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2026-10-31T20:00", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2026-10-31T20:00", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2026-10-31T20:00", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2026-10-31T20:00", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2026-10-31T20:00", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2026-10-31T20:00", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2026-10-31T20:00", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2026-10-31T20:00", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2026-10-31T20:00", "hints": ""}
+{"input": "at 5th", "now": "2026-10-31T20:00", "hints": "5th = 2026-11-05"}
+{"input": "at 11:45", "now": "2026-10-31T20:00", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2026-10-31T20:00", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2026-10-31T20:00", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2026-10-31T20:00", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2026-10-31T20:00", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2026-10-31T20:00", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2026-10-31T20:00", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2026-10-31T20:00", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2026-10-31T20:00", "hints": "3rd december = 2026-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2026-10-31T20:00", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-02; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-06; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2026-10-31T20:00", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2026-10-31T20:00", "hints": "first due = 2026-11-01; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2026-10-31T20:00", "hints": "first due = 2026-10-31; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2026-10-31T20:00", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2026-10-31T20:00", "hints": "5th = 2026-11-05"}
+{"input": "every 2nd and 4th saturday", "now": "2026-10-31T20:00", "hints": "2nd = 2026-11-02; first due = 2026-10-31; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2026-10-31T20:00", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2026-10-31T20:00", "hints": "today = 2026-10-31; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2026-10-31T20:00", "hints": "tomorrow/kal = 2026-11-01; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2026-10-31T20:00", "hints": "parso = 2026-11-02; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2026-10-31T20:00", "hints": "today = 2026-10-31; raat = 21:00"}
+{"input": "friday evening", "now": "2026-10-31T20:00", "hints": "friday = 2026-11-06; evening = 18:00"}
+{"input": "next friday", "now": "2026-10-31T20:00", "hints": "friday = 2026-11-06"}
+{"input": "monday ko 11 baje", "now": "2026-10-31T20:00", "hints": "monday = 2026-11-02; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31"}
+{"input": "call mom today", "now": "2026-12-30T10:00", "hints": "today = 2026-12-30"}
+{"input": "tonight take out the trash", "now": "2026-12-30T10:00", "hints": "today = 2026-12-30; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2026-12-30T10:00", "hints": "today = 2026-12-30"}
+{"input": "kal doctor ke paas jana", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31"}
+{"input": "kal bill bhar diya", "now": "2026-12-30T10:00", "hints": "kal (past) = 2026-12-29"}
+{"input": "kal maine payment kiya tha", "now": "2026-12-30T10:00", "hints": "kal (past) = 2026-12-29"}
+{"input": "parso party hai", "now": "2026-12-30T10:00", "hints": "parso = 2027-01-01"}
+{"input": "day after tomorrow dentist", "now": "2026-12-30T10:00", "hints": "parso = 2027-01-01"}
+{"input": "tomorow meeting", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31"}
+{"input": "tmrw at 5 pm gym", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2026-12-30T10:00", "hints": "monday = 2027-01-04"}
+{"input": "tue standup", "now": "2026-12-30T10:00", "hints": "tue = 2027-01-05"}
+{"input": "wednesday wala kaam", "now": "2026-12-30T10:00", "hints": "wednesday = 2027-01-06"}
+{"input": "wednesdy laundry", "now": "2026-12-30T10:00", "hints": "wednesdy = 2027-01-06"}
+{"input": "thursday at 10", "now": "2026-12-30T10:00", "hints": "thursday = 2026-12-31; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2026-12-30T10:00", "hints": "thurs = 2026-12-31"}
+{"input": "thrusday call", "now": "2026-12-30T10:00", "hints": "thrusday = 2026-12-31"}
+{"input": "thu dinner", "now": "2026-12-30T10:00", "hints": "thu = 2026-12-31"}
+{"input": "friday movie", "now": "2026-12-30T10:00", "hints": "friday = 2027-01-01"}
+{"input": "satrday cleaning", "now": "2026-12-30T10:00", "hints": "satrday = 2027-01-02"}
+{"input": "saturdy cleaning", "now": "2026-12-30T10:00", "hints": "saturdy = 2027-01-02"}
+{"input": "saturday shopping", "now": "2026-12-30T10:00", "hints": "saturday = 2027-01-02"}
+{"input": "sun brunch", "now": "2026-12-30T10:00", "hints": "sun = 2027-01-03"}
+{"input": "sunday 9 am church", "now": "2026-12-30T10:00", "hints": "sunday = 2027-01-03; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2026-12-30T10:00", "hints": "in 3 days = 2027-01-02"}
+{"input": "in 1 day", "now": "2026-12-30T10:00", "hints": "in 1 day = 2026-12-31"}
+{"input": "5 din baad bill", "now": "2026-12-30T10:00", "hints": "5 din baad = 2027-01-04"}
+{"input": "10 din mein exam", "now": "2026-12-30T10:00", "hints": "10 din mein = 2027-01-09"}
+{"input": "the 20th rent", "now": "2026-12-30T10:00", "hints": "the 20th = 2027-01-20"}
+{"input": "pay rent on the 1st", "now": "2026-12-30T10:00", "hints": "the 1st = 2027-01-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2026-12-30T10:00", "hints": "20 tarikh = 2027-01-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2026-12-30T10:00", "hints": "5 tarikh = 2027-01-05"}
+{"input": "next month on the 3rd", "now": "2026-12-30T10:00", "hints": "the 3rd = 2027-01-03"}
+{"input": "on the 31st", "now": "2026-12-30T10:00", "hints": "the 31st = 2026-12-31"}
+{"input": "end of month report", "now": "2026-12-30T10:00", "hints": "end of month = 2026-12-31"}
+{"input": "month end closing", "now": "2026-12-30T10:00", "hints": "end of month = 2026-12-31"}
+{"input": "mahine ke end tak", "now": "2026-12-30T10:00", "hints": "end of month = 2026-12-31"}
+{"input": "last day of this month", "now": "2026-12-30T10:00", "hints": "end of month = 2026-12-31"}
+{"input": "15 november wedding", "now": "2026-12-30T10:00", "hints": "15 november = 2027-11-15"}
+{"input": "15th nov wedding", "now": "2026-12-30T10:00", "hints": "15th nov = 2027-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2026-12-30T10:00", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2026-12-30T10:00", "hints": "november 15th = 2027-11-15"}
+{"input": "on 3 march", "now": "2026-12-30T10:00", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2026-12-30T10:00", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2026-12-30T10:00", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2026-12-30T10:00", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2026-12-30T10:00", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2026-12-30T10:00", "hints": "1 jan = 2027-01-01"}
+{"input": "15/01/2027 visa", "now": "2026-12-30T10:00", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2026-12-30T10:00", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31"}
+{"input": "decide by friday", "now": "2026-12-30T10:00", "hints": "friday = 2027-01-01"}
+{"input": "5 pm call", "now": "2026-12-30T10:00", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2026-12-30T10:00", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2026-12-30T10:00", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2026-12-30T10:00", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2026-12-30T10:00", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2026-12-30T10:00", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2026-12-30T10:00", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2026-12-30T10:00", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2026-12-30T10:00", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2026-12-30T10:00", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2026-12-30T10:00", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2026-12-30T10:00", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2026-12-30T10:00", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2026-12-30T10:00", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2026-12-30T10:00", "hints": ""}
+{"input": "at 5th", "now": "2026-12-30T10:00", "hints": "5th = 2027-01-05"}
+{"input": "at 11:45", "now": "2026-12-30T10:00", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2026-12-30T10:00", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2026-12-30T10:00", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2026-12-30T10:00", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2026-12-30T10:00", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2026-12-30T10:00", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-31; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2026-12-30T10:00", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2026-12-30T10:00", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2026-12-30T10:00", "hints": "3rd december = 2027-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2026-12-30T10:00", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-31; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-31; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-01; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2026-12-30T10:00", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-03; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2026-12-30T10:00", "hints": "first due = 2027-01-02; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2026-12-30T10:00", "hints": "first due = 2026-12-30; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2026-12-30T10:00", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2026-12-30T10:00", "hints": "5th = 2027-01-05"}
+{"input": "every 2nd and 4th saturday", "now": "2026-12-30T10:00", "hints": "2nd = 2027-01-02; first due = 2027-01-02; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2026-12-30T10:00", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2026-12-30T10:00", "hints": "today = 2026-12-30; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2026-12-30T10:00", "hints": "tomorrow/kal = 2026-12-31; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2026-12-30T10:00", "hints": "parso = 2027-01-01; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2026-12-30T10:00", "hints": "today = 2026-12-30; raat = 21:00"}
+{"input": "friday evening", "now": "2026-12-30T10:00", "hints": "friday = 2027-01-01; evening = 18:00"}
+{"input": "next friday", "now": "2026-12-30T10:00", "hints": "friday = 2027-01-01"}
+{"input": "monday ko 11 baje", "now": "2026-12-30T10:00", "hints": "monday = 2027-01-04; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11"}
+{"input": "call mom today", "now": "2027-02-10T09:00", "hints": "today = 2027-02-10"}
+{"input": "tonight take out the trash", "now": "2027-02-10T09:00", "hints": "today = 2027-02-10; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2027-02-10T09:00", "hints": "today = 2027-02-10"}
+{"input": "kal doctor ke paas jana", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11"}
+{"input": "kal bill bhar diya", "now": "2027-02-10T09:00", "hints": "kal (past) = 2027-02-09"}
+{"input": "kal maine payment kiya tha", "now": "2027-02-10T09:00", "hints": "kal (past) = 2027-02-09"}
+{"input": "parso party hai", "now": "2027-02-10T09:00", "hints": "parso = 2027-02-12"}
+{"input": "day after tomorrow dentist", "now": "2027-02-10T09:00", "hints": "parso = 2027-02-12"}
+{"input": "tomorow meeting", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11"}
+{"input": "tmrw at 5 pm gym", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2027-02-10T09:00", "hints": "monday = 2027-02-15"}
+{"input": "tue standup", "now": "2027-02-10T09:00", "hints": "tue = 2027-02-16"}
+{"input": "wednesday wala kaam", "now": "2027-02-10T09:00", "hints": "wednesday = 2027-02-17"}
+{"input": "wednesdy laundry", "now": "2027-02-10T09:00", "hints": "wednesdy = 2027-02-17"}
+{"input": "thursday at 10", "now": "2027-02-10T09:00", "hints": "thursday = 2027-02-11; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2027-02-10T09:00", "hints": "thurs = 2027-02-11"}
+{"input": "thrusday call", "now": "2027-02-10T09:00", "hints": "thrusday = 2027-02-11"}
+{"input": "thu dinner", "now": "2027-02-10T09:00", "hints": "thu = 2027-02-11"}
+{"input": "friday movie", "now": "2027-02-10T09:00", "hints": "friday = 2027-02-12"}
+{"input": "satrday cleaning", "now": "2027-02-10T09:00", "hints": "satrday = 2027-02-13"}
+{"input": "saturdy cleaning", "now": "2027-02-10T09:00", "hints": "saturdy = 2027-02-13"}
+{"input": "saturday shopping", "now": "2027-02-10T09:00", "hints": "saturday = 2027-02-13"}
+{"input": "sun brunch", "now": "2027-02-10T09:00", "hints": "sun = 2027-02-14"}
+{"input": "sunday 9 am church", "now": "2027-02-10T09:00", "hints": "sunday = 2027-02-14; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2027-02-10T09:00", "hints": "in 3 days = 2027-02-13"}
+{"input": "in 1 day", "now": "2027-02-10T09:00", "hints": "in 1 day = 2027-02-11"}
+{"input": "5 din baad bill", "now": "2027-02-10T09:00", "hints": "5 din baad = 2027-02-15"}
+{"input": "10 din mein exam", "now": "2027-02-10T09:00", "hints": "10 din mein = 2027-02-20"}
+{"input": "the 20th rent", "now": "2027-02-10T09:00", "hints": "the 20th = 2027-02-20"}
+{"input": "pay rent on the 1st", "now": "2027-02-10T09:00", "hints": "the 1st = 2027-03-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2027-02-10T09:00", "hints": "20 tarikh = 2027-02-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2027-02-10T09:00", "hints": "5 tarikh = 2027-03-05"}
+{"input": "next month on the 3rd", "now": "2027-02-10T09:00", "hints": "the 3rd = 2027-03-03"}
+{"input": "on the 31st", "now": "2027-02-10T09:00", "hints": "the 31st = 2027-02-28"}
+{"input": "end of month report", "now": "2027-02-10T09:00", "hints": "end of month = 2027-02-28"}
+{"input": "month end closing", "now": "2027-02-10T09:00", "hints": "end of month = 2027-02-28"}
+{"input": "mahine ke end tak", "now": "2027-02-10T09:00", "hints": "end of month = 2027-02-28"}
+{"input": "last day of this month", "now": "2027-02-10T09:00", "hints": "end of month = 2027-02-28"}
+{"input": "15 november wedding", "now": "2027-02-10T09:00", "hints": "15 november = 2027-11-15"}
+{"input": "15th nov wedding", "now": "2027-02-10T09:00", "hints": "15th nov = 2027-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2027-02-10T09:00", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2027-02-10T09:00", "hints": "november 15th = 2027-11-15"}
+{"input": "on 3 march", "now": "2027-02-10T09:00", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2027-02-10T09:00", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2027-02-10T09:00", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2027-02-10T09:00", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2027-02-10T09:00", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2027-02-10T09:00", "hints": "1 jan = 2028-01-01"}
+{"input": "15/01/2027 visa", "now": "2027-02-10T09:00", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2027-02-10T09:00", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11"}
+{"input": "decide by friday", "now": "2027-02-10T09:00", "hints": "friday = 2027-02-12"}
+{"input": "5 pm call", "now": "2027-02-10T09:00", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2027-02-10T09:00", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2027-02-10T09:00", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2027-02-10T09:00", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2027-02-10T09:00", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2027-02-10T09:00", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2027-02-10T09:00", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2027-02-10T09:00", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2027-02-10T09:00", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2027-02-10T09:00", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2027-02-10T09:00", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2027-02-10T09:00", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2027-02-10T09:00", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2027-02-10T09:00", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2027-02-10T09:00", "hints": ""}
+{"input": "at 5th", "now": "2027-02-10T09:00", "hints": "5th = 2027-03-05"}
+{"input": "at 11:45", "now": "2027-02-10T09:00", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2027-02-10T09:00", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2027-02-10T09:00", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2027-02-10T09:00", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2027-02-10T09:00", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2027-02-10T09:00", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-28; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-28; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-28; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2027-02-10T09:00", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2027-02-10T09:00", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2027-02-10T09:00", "hints": "3rd december = 2027-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2027-02-10T09:00", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2027-02-10T09:00", "hints": "first due = 2027-03-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2027-02-10T09:00", "hints": "first due = 2027-03-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2027-02-10T09:00", "hints": "first due = 2027-03-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2027-02-10T09:00", "hints": "first due = 2027-03-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-11; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-11; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-12; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2027-02-10T09:00", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-14; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-13; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2027-02-10T09:00", "hints": "first due = 2027-02-10; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2027-02-10T09:00", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2027-02-10T09:00", "hints": "5th = 2027-03-05"}
+{"input": "every 2nd and 4th saturday", "now": "2027-02-10T09:00", "hints": "2nd = 2027-03-02; first due = 2027-02-13; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2027-02-10T09:00", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2027-02-10T09:00", "hints": "today = 2027-02-10; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2027-02-10T09:00", "hints": "tomorrow/kal = 2027-02-11; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2027-02-10T09:00", "hints": "parso = 2027-02-12; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2027-02-10T09:00", "hints": "today = 2027-02-10; raat = 21:00"}
+{"input": "friday evening", "now": "2027-02-10T09:00", "hints": "friday = 2027-02-12; evening = 18:00"}
+{"input": "next friday", "now": "2027-02-10T09:00", "hints": "friday = 2027-02-12"}
+{"input": "monday ko 11 baje", "now": "2027-02-10T09:00", "hints": "monday = 2027-02-15; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11"}
+{"input": "call mom today", "now": "2026-10-10T22:40", "hints": "today = 2026-10-10"}
+{"input": "tonight take out the trash", "now": "2026-10-10T22:40", "hints": "today = 2026-10-10; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2026-10-10T22:40", "hints": "today = 2026-10-10"}
+{"input": "kal doctor ke paas jana", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11"}
+{"input": "kal bill bhar diya", "now": "2026-10-10T22:40", "hints": "kal (past) = 2026-10-09"}
+{"input": "kal maine payment kiya tha", "now": "2026-10-10T22:40", "hints": "kal (past) = 2026-10-09"}
+{"input": "parso party hai", "now": "2026-10-10T22:40", "hints": "parso = 2026-10-12"}
+{"input": "day after tomorrow dentist", "now": "2026-10-10T22:40", "hints": "parso = 2026-10-12"}
+{"input": "tomorow meeting", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11"}
+{"input": "tmrw at 5 pm gym", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2026-10-10T22:40", "hints": "monday = 2026-10-12"}
+{"input": "tue standup", "now": "2026-10-10T22:40", "hints": "tue = 2026-10-13"}
+{"input": "wednesday wala kaam", "now": "2026-10-10T22:40", "hints": "wednesday = 2026-10-14"}
+{"input": "wednesdy laundry", "now": "2026-10-10T22:40", "hints": "wednesdy = 2026-10-14"}
+{"input": "thursday at 10", "now": "2026-10-10T22:40", "hints": "thursday = 2026-10-15; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2026-10-10T22:40", "hints": "thurs = 2026-10-15"}
+{"input": "thrusday call", "now": "2026-10-10T22:40", "hints": "thrusday = 2026-10-15"}
+{"input": "thu dinner", "now": "2026-10-10T22:40", "hints": "thu = 2026-10-15"}
+{"input": "friday movie", "now": "2026-10-10T22:40", "hints": "friday = 2026-10-16"}
+{"input": "satrday cleaning", "now": "2026-10-10T22:40", "hints": "satrday = 2026-10-17"}
+{"input": "saturdy cleaning", "now": "2026-10-10T22:40", "hints": "saturdy = 2026-10-17"}
+{"input": "saturday shopping", "now": "2026-10-10T22:40", "hints": "saturday = 2026-10-17"}
+{"input": "sun brunch", "now": "2026-10-10T22:40", "hints": "sun = 2026-10-11"}
+{"input": "sunday 9 am church", "now": "2026-10-10T22:40", "hints": "sunday = 2026-10-11; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2026-10-10T22:40", "hints": "in 3 days = 2026-10-13"}
+{"input": "in 1 day", "now": "2026-10-10T22:40", "hints": "in 1 day = 2026-10-11"}
+{"input": "5 din baad bill", "now": "2026-10-10T22:40", "hints": "5 din baad = 2026-10-15"}
+{"input": "10 din mein exam", "now": "2026-10-10T22:40", "hints": "10 din mein = 2026-10-20"}
+{"input": "the 20th rent", "now": "2026-10-10T22:40", "hints": "the 20th = 2026-10-20"}
+{"input": "pay rent on the 1st", "now": "2026-10-10T22:40", "hints": "the 1st = 2026-11-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2026-10-10T22:40", "hints": "20 tarikh = 2026-10-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2026-10-10T22:40", "hints": "5 tarikh = 2026-11-05"}
+{"input": "next month on the 3rd", "now": "2026-10-10T22:40", "hints": "the 3rd = 2026-11-03"}
+{"input": "on the 31st", "now": "2026-10-10T22:40", "hints": "the 31st = 2026-10-31"}
+{"input": "end of month report", "now": "2026-10-10T22:40", "hints": "end of month = 2026-10-31"}
+{"input": "month end closing", "now": "2026-10-10T22:40", "hints": "end of month = 2026-10-31"}
+{"input": "mahine ke end tak", "now": "2026-10-10T22:40", "hints": "end of month = 2026-10-31"}
+{"input": "last day of this month", "now": "2026-10-10T22:40", "hints": "end of month = 2026-10-31"}
+{"input": "15 november wedding", "now": "2026-10-10T22:40", "hints": "15 november = 2026-11-15"}
+{"input": "15th nov wedding", "now": "2026-10-10T22:40", "hints": "15th nov = 2026-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2026-10-10T22:40", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2026-10-10T22:40", "hints": "november 15th = 2026-11-15"}
+{"input": "on 3 march", "now": "2026-10-10T22:40", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2026-10-10T22:40", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2026-10-10T22:40", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2026-10-10T22:40", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2026-10-10T22:40", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2026-10-10T22:40", "hints": "1 jan = 2027-01-01"}
+{"input": "15/01/2027 visa", "now": "2026-10-10T22:40", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2026-10-10T22:40", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11"}
+{"input": "decide by friday", "now": "2026-10-10T22:40", "hints": "friday = 2026-10-16"}
+{"input": "5 pm call", "now": "2026-10-10T22:40", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2026-10-10T22:40", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2026-10-10T22:40", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2026-10-10T22:40", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2026-10-10T22:40", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2026-10-10T22:40", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2026-10-10T22:40", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2026-10-10T22:40", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2026-10-10T22:40", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2026-10-10T22:40", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2026-10-10T22:40", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2026-10-10T22:40", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2026-10-10T22:40", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2026-10-10T22:40", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2026-10-10T22:40", "hints": ""}
+{"input": "at 5th", "now": "2026-10-10T22:40", "hints": "5th = 2026-11-05"}
+{"input": "at 11:45", "now": "2026-10-10T22:40", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2026-10-10T22:40", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2026-10-10T22:40", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2026-10-10T22:40", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2026-10-10T22:40", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2026-10-10T22:40", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-31; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2026-10-10T22:40", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2026-10-10T22:40", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2026-10-10T22:40", "hints": "3rd december = 2026-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2026-10-10T22:40", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2026-10-10T22:40", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2026-10-10T22:40", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2026-10-10T22:40", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2026-10-10T22:40", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-12; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-16; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2026-10-10T22:40", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-11; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2026-10-10T22:40", "hints": "first due = 2026-10-10; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2026-10-10T22:40", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2026-10-10T22:40", "hints": "5th = 2026-11-05"}
+{"input": "every 2nd and 4th saturday", "now": "2026-10-10T22:40", "hints": "2nd = 2026-11-02; first due = 2026-10-10; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2026-10-10T22:40", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2026-10-10T22:40", "hints": "today = 2026-10-10; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2026-10-10T22:40", "hints": "tomorrow/kal = 2026-10-11; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2026-10-10T22:40", "hints": "parso = 2026-10-12; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2026-10-10T22:40", "hints": "today = 2026-10-10; raat = 21:00"}
+{"input": "friday evening", "now": "2026-10-10T22:40", "hints": "friday = 2026-10-16; evening = 18:00"}
+{"input": "next friday", "now": "2026-10-10T22:40", "hints": "friday = 2026-10-16"}
+{"input": "monday ko 11 baje", "now": "2026-10-10T22:40", "hints": "monday = 2026-10-12; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02"}
+{"input": "call mom today", "now": "2026-11-01T08:00", "hints": "today = 2026-11-01"}
+{"input": "tonight take out the trash", "now": "2026-11-01T08:00", "hints": "today = 2026-11-01; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2026-11-01T08:00", "hints": "today = 2026-11-01"}
+{"input": "kal doctor ke paas jana", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02"}
+{"input": "kal bill bhar diya", "now": "2026-11-01T08:00", "hints": "kal (past) = 2026-10-31"}
+{"input": "kal maine payment kiya tha", "now": "2026-11-01T08:00", "hints": "kal (past) = 2026-10-31"}
+{"input": "parso party hai", "now": "2026-11-01T08:00", "hints": "parso = 2026-11-03"}
+{"input": "day after tomorrow dentist", "now": "2026-11-01T08:00", "hints": "parso = 2026-11-03"}
+{"input": "tomorow meeting", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02"}
+{"input": "tmrw at 5 pm gym", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2026-11-01T08:00", "hints": "monday = 2026-11-02"}
+{"input": "tue standup", "now": "2026-11-01T08:00", "hints": "tue = 2026-11-03"}
+{"input": "wednesday wala kaam", "now": "2026-11-01T08:00", "hints": "wednesday = 2026-11-04"}
+{"input": "wednesdy laundry", "now": "2026-11-01T08:00", "hints": "wednesdy = 2026-11-04"}
+{"input": "thursday at 10", "now": "2026-11-01T08:00", "hints": "thursday = 2026-11-05; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2026-11-01T08:00", "hints": "thurs = 2026-11-05"}
+{"input": "thrusday call", "now": "2026-11-01T08:00", "hints": "thrusday = 2026-11-05"}
+{"input": "thu dinner", "now": "2026-11-01T08:00", "hints": "thu = 2026-11-05"}
+{"input": "friday movie", "now": "2026-11-01T08:00", "hints": "friday = 2026-11-06"}
+{"input": "satrday cleaning", "now": "2026-11-01T08:00", "hints": "satrday = 2026-11-07"}
+{"input": "saturdy cleaning", "now": "2026-11-01T08:00", "hints": "saturdy = 2026-11-07"}
+{"input": "saturday shopping", "now": "2026-11-01T08:00", "hints": "saturday = 2026-11-07"}
+{"input": "sun brunch", "now": "2026-11-01T08:00", "hints": "sun = 2026-11-08"}
+{"input": "sunday 9 am church", "now": "2026-11-01T08:00", "hints": "sunday = 2026-11-08; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2026-11-01T08:00", "hints": "in 3 days = 2026-11-04"}
+{"input": "in 1 day", "now": "2026-11-01T08:00", "hints": "in 1 day = 2026-11-02"}
+{"input": "5 din baad bill", "now": "2026-11-01T08:00", "hints": "5 din baad = 2026-11-06"}
+{"input": "10 din mein exam", "now": "2026-11-01T08:00", "hints": "10 din mein = 2026-11-11"}
+{"input": "the 20th rent", "now": "2026-11-01T08:00", "hints": "the 20th = 2026-11-20"}
+{"input": "pay rent on the 1st", "now": "2026-11-01T08:00", "hints": "the 1st = 2026-11-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2026-11-01T08:00", "hints": "20 tarikh = 2026-11-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2026-11-01T08:00", "hints": "5 tarikh = 2026-12-05"}
+{"input": "next month on the 3rd", "now": "2026-11-01T08:00", "hints": "the 3rd = 2026-12-03"}
+{"input": "on the 31st", "now": "2026-11-01T08:00", "hints": "the 31st = 2026-11-30"}
+{"input": "end of month report", "now": "2026-11-01T08:00", "hints": "end of month = 2026-11-30"}
+{"input": "month end closing", "now": "2026-11-01T08:00", "hints": "end of month = 2026-11-30"}
+{"input": "mahine ke end tak", "now": "2026-11-01T08:00", "hints": "end of month = 2026-11-30"}
+{"input": "last day of this month", "now": "2026-11-01T08:00", "hints": "end of month = 2026-11-30"}
+{"input": "15 november wedding", "now": "2026-11-01T08:00", "hints": "15 november = 2026-11-15"}
+{"input": "15th nov wedding", "now": "2026-11-01T08:00", "hints": "15th nov = 2026-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2026-11-01T08:00", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2026-11-01T08:00", "hints": "november 15th = 2026-11-15"}
+{"input": "on 3 march", "now": "2026-11-01T08:00", "hints": "3 march = 2027-03-03"}
+{"input": "mar 3", "now": "2026-11-01T08:00", "hints": "mar 3 = 2027-03-03"}
+{"input": "march 3rd", "now": "2026-11-01T08:00", "hints": "march 3rd = 2027-03-03"}
+{"input": "30 feb something", "now": "2026-11-01T08:00", "hints": "30 feb = 2027-02-28"}
+{"input": "31 sep something", "now": "2026-11-01T08:00", "hints": "31 sep = 2027-09-30"}
+{"input": "1 jan party", "now": "2026-11-01T08:00", "hints": "1 jan = 2027-01-01"}
+{"input": "15/01/2027 visa", "now": "2026-11-01T08:00", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2026-11-01T08:00", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02"}
+{"input": "decide by friday", "now": "2026-11-01T08:00", "hints": "friday = 2026-11-06"}
+{"input": "5 pm call", "now": "2026-11-01T08:00", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2026-11-01T08:00", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2026-11-01T08:00", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2026-11-01T08:00", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2026-11-01T08:00", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2026-11-01T08:00", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2026-11-01T08:00", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2026-11-01T08:00", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2026-11-01T08:00", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2026-11-01T08:00", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2026-11-01T08:00", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2026-11-01T08:00", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2026-11-01T08:00", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2026-11-01T08:00", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2026-11-01T08:00", "hints": ""}
+{"input": "at 5th", "now": "2026-11-01T08:00", "hints": "5th = 2026-11-05"}
+{"input": "at 11:45", "now": "2026-11-01T08:00", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2026-11-01T08:00", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2026-11-01T08:00", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2026-11-01T08:00", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2026-11-01T08:00", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2026-11-01T08:00", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-30; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-30; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-30; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2026-11-01T08:00", "hints": "12 august = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2026-11-01T08:00", "hints": "august 12 = 2027-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2026-11-01T08:00", "hints": "3rd december = 2026-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2026-11-01T08:00", "hints": "29 feb = 2027-02-28; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-02; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-03; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-06; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2026-11-01T08:00", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-07; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2026-11-01T08:00", "hints": "first due = 2026-11-01; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2026-11-01T08:00", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2026-11-01T08:00", "hints": "5th = 2026-11-05"}
+{"input": "every 2nd and 4th saturday", "now": "2026-11-01T08:00", "hints": "2nd = 2026-11-02; first due = 2026-11-07; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2026-11-01T08:00", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2026-11-01T08:00", "hints": "today = 2026-11-01; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2026-11-01T08:00", "hints": "tomorrow/kal = 2026-11-02; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2026-11-01T08:00", "hints": "parso = 2026-11-03; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2026-11-01T08:00", "hints": "today = 2026-11-01; raat = 21:00"}
+{"input": "friday evening", "now": "2026-11-01T08:00", "hints": "friday = 2026-11-06; evening = 18:00"}
+{"input": "next friday", "now": "2026-11-01T08:00", "hints": "friday = 2026-11-06"}
+{"input": "monday ko 11 baje", "now": "2026-11-01T08:00", "hints": "monday = 2026-11-02; 11 baje = 11:00"}
+{"input": "remind me tomorrow", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01"}
+{"input": "call mom today", "now": "2028-02-29T12:00", "hints": "today = 2028-02-29"}
+{"input": "tonight take out the trash", "now": "2028-02-29T12:00", "hints": "today = 2028-02-29; tonight = 21:00"}
+{"input": "aaj dawai leni hai", "now": "2028-02-29T12:00", "hints": "today = 2028-02-29"}
+{"input": "kal doctor ke paas jana", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01"}
+{"input": "kal bill bhar diya", "now": "2028-02-29T12:00", "hints": "kal (past) = 2028-02-28"}
+{"input": "kal maine payment kiya tha", "now": "2028-02-29T12:00", "hints": "kal (past) = 2028-02-28"}
+{"input": "parso party hai", "now": "2028-02-29T12:00", "hints": "parso = 2028-03-02"}
+{"input": "day after tomorrow dentist", "now": "2028-02-29T12:00", "hints": "parso = 2028-03-02"}
+{"input": "tomorow meeting", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01"}
+{"input": "tmrw at 5 pm gym", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01; 5 pm = 17:00"}
+{"input": "meeting on monday", "now": "2028-02-29T12:00", "hints": "monday = 2028-03-06"}
+{"input": "tue standup", "now": "2028-02-29T12:00", "hints": "tue = 2028-03-07"}
+{"input": "wednesday wala kaam", "now": "2028-02-29T12:00", "hints": "wednesday = 2028-03-01"}
+{"input": "wednesdy laundry", "now": "2028-02-29T12:00", "hints": "wednesdy = 2028-03-01"}
+{"input": "thursday at 10", "now": "2028-02-29T12:00", "hints": "thursday = 2028-03-02; at 10 = 10:00"}
+{"input": "thurs gym", "now": "2028-02-29T12:00", "hints": "thurs = 2028-03-02"}
+{"input": "thrusday call", "now": "2028-02-29T12:00", "hints": "thrusday = 2028-03-02"}
+{"input": "thu dinner", "now": "2028-02-29T12:00", "hints": "thu = 2028-03-02"}
+{"input": "friday movie", "now": "2028-02-29T12:00", "hints": "friday = 2028-03-03"}
+{"input": "satrday cleaning", "now": "2028-02-29T12:00", "hints": "satrday = 2028-03-04"}
+{"input": "saturdy cleaning", "now": "2028-02-29T12:00", "hints": "saturdy = 2028-03-04"}
+{"input": "saturday shopping", "now": "2028-02-29T12:00", "hints": "saturday = 2028-03-04"}
+{"input": "sun brunch", "now": "2028-02-29T12:00", "hints": "sun = 2028-03-05"}
+{"input": "sunday 9 am church", "now": "2028-02-29T12:00", "hints": "sunday = 2028-03-05; 9 am = 09:00"}
+{"input": "in 3 days renew", "now": "2028-02-29T12:00", "hints": "in 3 days = 2028-03-03"}
+{"input": "in 1 day", "now": "2028-02-29T12:00", "hints": "in 1 day = 2028-03-01"}
+{"input": "5 din baad bill", "now": "2028-02-29T12:00", "hints": "5 din baad = 2028-03-05"}
+{"input": "10 din mein exam", "now": "2028-02-29T12:00", "hints": "10 din mein = 2028-03-10"}
+{"input": "the 20th rent", "now": "2028-02-29T12:00", "hints": "the 20th = 2028-03-20"}
+{"input": "pay rent on the 1st", "now": "2028-02-29T12:00", "hints": "the 1st = 2028-03-01"}
+{"input": "20 tarikh ko bijli bill", "now": "2028-02-29T12:00", "hints": "20 tarikh = 2028-03-20"}
+{"input": "agle mahine ki 5 tarikh", "now": "2028-02-29T12:00", "hints": "5 tarikh = 2028-03-05"}
+{"input": "next month on the 3rd", "now": "2028-02-29T12:00", "hints": "the 3rd = 2028-03-03"}
+{"input": "on the 31st", "now": "2028-02-29T12:00", "hints": "the 31st = 2028-02-29"}
+{"input": "end of month report", "now": "2028-02-29T12:00", "hints": "end of month = 2028-02-29"}
+{"input": "month end closing", "now": "2028-02-29T12:00", "hints": "end of month = 2028-02-29"}
+{"input": "mahine ke end tak", "now": "2028-02-29T12:00", "hints": "end of month = 2028-02-29"}
+{"input": "last day of this month", "now": "2028-02-29T12:00", "hints": "end of month = 2028-02-29"}
+{"input": "15 november wedding", "now": "2028-02-29T12:00", "hints": "15 november = 2028-11-15"}
+{"input": "15th nov wedding", "now": "2028-02-29T12:00", "hints": "15th nov = 2028-11-15"}
+{"input": "nov 15 2027 renewal", "now": "2028-02-29T12:00", "hints": "nov 15 2027 = 2027-11-15"}
+{"input": "november 15th meeting", "now": "2028-02-29T12:00", "hints": "november 15th = 2028-11-15"}
+{"input": "on 3 march", "now": "2028-02-29T12:00", "hints": "3 march = 2028-03-03"}
+{"input": "mar 3", "now": "2028-02-29T12:00", "hints": "mar 3 = 2028-03-03"}
+{"input": "march 3rd", "now": "2028-02-29T12:00", "hints": "march 3rd = 2028-03-03"}
+{"input": "30 feb something", "now": "2028-02-29T12:00", "hints": "30 feb = 2028-02-29"}
+{"input": "31 sep something", "now": "2028-02-29T12:00", "hints": "31 sep = 2028-09-30"}
+{"input": "1 jan party", "now": "2028-02-29T12:00", "hints": "1 jan = 2029-01-01"}
+{"input": "15/01/2027 visa", "now": "2028-02-29T12:00", "hints": "15/01/2027 = 2027-01-15"}
+{"input": "5/6/2027 interview", "now": "2028-02-29T12:00", "hints": "5/6/2027 = 2027-06-05"}
+{"input": "maybe tomorrow", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01"}
+{"input": "decide by friday", "now": "2028-02-29T12:00", "hints": "friday = 2028-03-03"}
+{"input": "5 pm call", "now": "2028-02-29T12:00", "hints": "5 pm = 17:00"}
+{"input": "5:30pm call", "now": "2028-02-29T12:00", "hints": "5:30pm = 17:30"}
+{"input": "5:30 pm call", "now": "2028-02-29T12:00", "hints": "5:30 pm = 17:30"}
+{"input": "10 am meeting", "now": "2028-02-29T12:00", "hints": "10 am = 10:00"}
+{"input": "12 am alarm", "now": "2028-02-29T12:00", "hints": "12 am = 00:00"}
+{"input": "12 pm lunch", "now": "2028-02-29T12:00", "hints": "12 pm = 12:00"}
+{"input": "13 pm weird", "now": "2028-02-29T12:00", "hints": "13 pm = 13:00"}
+{"input": "5 baje", "now": "2028-02-29T12:00", "hints": "5 baje = 17:00"}
+{"input": "subah 8 baje yoga", "now": "2028-02-29T12:00", "hints": "8 baje = 08:00"}
+{"input": "raat 10 baje dawai", "now": "2028-02-29T12:00", "hints": "10 baje = 22:00"}
+{"input": "shaam 7 baje walk", "now": "2028-02-29T12:00", "hints": "7 baje = 19:00"}
+{"input": "dopahar 2 baje lunch", "now": "2028-02-29T12:00", "hints": "2 baje = 14:00"}
+{"input": "at 3 call", "now": "2028-02-29T12:00", "hints": "at 3 = 15:00"}
+{"input": "at 10 call", "now": "2028-02-29T12:00", "hints": "at 10 = 10:00"}
+{"input": "at 3 days", "now": "2028-02-29T12:00", "hints": ""}
+{"input": "at 5th", "now": "2028-02-29T12:00", "hints": "5th = 2028-03-05"}
+{"input": "at 11:45", "now": "2028-02-29T12:00", "hints": "at 11:45 = 11:45"}
+{"input": "morning walk", "now": "2028-02-29T12:00", "hints": "morning = 09:00"}
+{"input": "afternoon nap", "now": "2028-02-29T12:00", "hints": "afternoon = 14:00"}
+{"input": "evening tea", "now": "2028-02-29T12:00", "hints": "evening = 18:00"}
+{"input": "night shift", "now": "2028-02-29T12:00", "hints": "night = 21:00"}
+{"input": "sham ko chai", "now": "2028-02-29T12:00", "hints": "sham = 18:00"}
+{"input": "every day 8 am vitamin", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; 8 am = 08:00; repeats = DAILY"}
+{"input": "everyday water plants", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = DAILY"}
+{"input": "daily standup at 10", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; at 10 = 10:00; repeats = DAILY"}
+{"input": "roz subah yoga", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; subah = 09:00; repeats = DAILY"}
+{"input": "har din exercise", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = DAILY"}
+{"input": "rozana padhai", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = DAILY"}
+{"input": "last day of every month rent", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = MONTHLY:LAST"}
+{"input": "har mahine ka last din bill", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = MONTHLY:LAST"}
+{"input": "har mahine ki aakhri date", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = MONTHLY:LAST"}
+{"input": "every year on 12 august birthday", "now": "2028-02-29T12:00", "hints": "12 august = 2028-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on august 12 anniversary", "now": "2028-02-29T12:00", "hints": "august 12 = 2028-08-12; repeats = YEARLY:08-12"}
+{"input": "every year on the 3rd december", "now": "2028-02-29T12:00", "hints": "3rd december = 2028-12-03; repeats = YEARLY:12-03"}
+{"input": "every year on 29 feb leap", "now": "2028-02-29T12:00", "hints": "29 feb = 2028-02-29; repeats = YEARLY:02-29"}
+{"input": "10th of every month sip", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-10; repeats = MONTHLY:10"}
+{"input": "5th of each month", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-05; repeats = MONTHLY:5"}
+{"input": "every month on the 5th", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-05; repeats = MONTHLY:5"}
+{"input": "every month on 15", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-15; repeats = MONTHLY:15"}
+{"input": "har mahine 7 tarikh", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-07; repeats = MONTHLY:7"}
+{"input": "har mahine ki 7 tarikh rent", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-07; repeats = MONTHLY:7"}
+{"input": "har mahine ke 25 ko salary", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-25; repeats = MONTHLY:25"}
+{"input": "every monday and thursday gym", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-02; repeats = WEEKLY:MON,THU"}
+{"input": "every tue, thu and sat badminton", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; repeats = WEEKLY:TUE,THU,SAT"}
+{"input": "each friday review", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-03; repeats = WEEKLY:FRI"}
+{"input": "every weekday standup", "now": "2028-02-29T12:00", "hints": ""}
+{"input": "every sunday at 9 am church", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-05; 9 am = 09:00; repeats = WEEKLY:SUN"}
+{"input": "har saturday cleaning", "now": "2028-02-29T12:00", "hints": "first due = 2028-03-04; repeats = WEEKLY:SAT"}
+{"input": "daily at 6 pm walk", "now": "2028-02-29T12:00", "hints": "first due = 2028-02-29; 6 pm = 18:00; repeats = DAILY"}
+{"input": "remind me 2 days before", "now": "2028-02-29T12:00", "hints": ""}
+{"input": "pay emi on 5th evry month", "now": "2028-02-29T12:00", "hints": "5th = 2028-03-05"}
+{"input": "every 2nd and 4th saturday", "now": "2028-02-29T12:00", "hints": "2nd = 2028-03-02; first due = 2028-03-04; repeats = WEEKLY:SAT"}
+{"input": "call at 7", "now": "2028-02-29T12:00", "hints": "at 7 = 19:00"}
+{"input": "at 8 tonight", "now": "2028-02-29T12:00", "hints": "today = 2028-02-29; at 8 = 08:00"}
+{"input": "kal subah 6 baje", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01; 6 baje = 06:00"}
+{"input": "kal shaam", "now": "2028-02-29T12:00", "hints": "tomorrow/kal = 2028-03-01; shaam = 18:00"}
+{"input": "parso raat 9 baje", "now": "2028-02-29T12:00", "hints": "parso = 2028-03-02; 9 baje = 21:00"}
+{"input": "aaj raat", "now": "2028-02-29T12:00", "hints": "today = 2028-02-29; raat = 21:00"}
+{"input": "friday evening", "now": "2028-02-29T12:00", "hints": "friday = 2028-03-03; evening = 18:00"}
+{"input": "next friday", "now": "2028-02-29T12:00", "hints": "friday = 2028-03-03"}
+{"input": "monday ko 11 baje", "now": "2028-02-29T12:00", "hints": "monday = 2028-03-06; 11 baje = 11:00"}

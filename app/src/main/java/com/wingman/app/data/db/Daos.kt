@@ -89,9 +89,23 @@ interface ActionLogDao {
     @Insert
     suspend fun insert(entry: ActionLogEntity): Long
 
-    @Query("SELECT * FROM action_log ORDER BY createdAt DESC LIMIT :limit")
+    @Query("SELECT * FROM action_log ORDER BY createdAt DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<ActionLogEntity>>
+
+    /** What finally happened to a parse (the user saved, cancelled, …), filled in after the card is answered. */
+    @Query("UPDATE action_log SET finalAction = :finalAction WHERE id = :id")
+    suspend fun setFinalAction(id: Long, finalAction: String?)
 
     @Query("SELECT COUNT(*) FROM action_log")
     fun observeCount(): Flow<Int>
+
+    /** Keeps the newest [keep] rows that are newer than [olderThan]; the log is for debugging, not history. */
+    @Query(
+        """
+        DELETE FROM action_log
+        WHERE createdAt < :olderThan
+            OR id NOT IN (SELECT id FROM action_log ORDER BY createdAt DESC, id DESC LIMIT :keep)
+        """,
+    )
+    suspend fun prune(olderThan: Long, keep: Int)
 }

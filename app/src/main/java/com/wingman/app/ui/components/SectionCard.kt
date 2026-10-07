@@ -15,14 +15,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.wingman.app.ui.theme.CardSurface
 import com.wingman.app.ui.theme.Hairline
 import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
 
-/** White rounded card with a Bricolage heading, like "Up next" on Home.html. */
+/** Rounded card (white, or deep violet at night) with a Bricolage heading, like "Up next" on Home.html. */
 @Composable
 fun SectionCard(
     title: String,
@@ -34,7 +36,7 @@ fun SectionCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(CardSurface)
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
     ) {
         Row(
@@ -45,7 +47,7 @@ fun SectionCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = Ink,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             action()
         }

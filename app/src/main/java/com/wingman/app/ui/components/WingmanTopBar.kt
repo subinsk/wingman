@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,16 +16,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wingman.app.R
+import com.wingman.app.ui.theme.CardSurface
 import com.wingman.app.ui.theme.Hairline
 import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
 
-/** White top bar with a back button and a hairline underneath, as in Chat.html. */
+/** Top bar (card colour) with a back button and a hairline underneath, as in Chat.html. */
 @Composable
 fun WingmanTopBar(
     title: String,
@@ -36,7 +37,7 @@ fun WingmanTopBar(
     showAvatar: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Column(modifier.fillMaxWidth().background(Color.White)) {
+    Column(modifier.fillMaxWidth().background(CardSurface)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -49,9 +50,10 @@ fun WingmanTopBar(
                 Icon(painterResource(R.drawable.ic_back), contentDescription = "Back", tint = Ink)
             }
             if (showAvatar) WingmanAvatar(size = 36.dp)
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = Ink,
                 )
@@ -59,7 +61,6 @@ fun WingmanTopBar(
                     Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
-            Spacer(Modifier.weight(1f))
             actions()
         }
         HorizontalDivider(thickness = 1.dp, color = Hairline)

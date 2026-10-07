@@ -1,0 +1,963 @@
+{"case": "c01", "text": "Remind me to call the plumber tomorrow", "ids": []}
+{"case": "c01", "text": " remind me to call the plumber tomorrow ", "ids": []}
+{"case": "c01", "text": " remind me to call the plumber tomorrow ", "ids": []}
+{"case": "c02", "text": "Dentist appointment on 14th October at 4:30 pm", "ids": []}
+{"case": "c02", "text": " dentist appointment on 14th october at 4:30 pm ", "ids": []}
+{"case": "c02", "text": " dentist appointment on 14th october at 4:30 pm ", "ids": []}
+{"case": "c03", "text": "Pay the internet bill next Friday", "ids": []}
+{"case": "c03", "text": " pay the internet bill next friday ", "ids": []}
+{"case": "c03", "text": " pay the internet bill next friday ", "ids": []}
+{"case": "c04", "text": "Submit the expense report by end of month", "ids": []}
+{"case": "c04", "text": " submit the expense report by end of month ", "ids": []}
+{"case": "c04", "text": " submit the expense report by end of month ", "ids": []}
+{"case": "c05", "text": "in 3 days remind me to return the library book", "ids": []}
+{"case": "c05", "text": " in 3 days remind me to return the library book ", "ids": []}
+{"case": "c05", "text": " in 3 days remind me to return the library book ", "ids": []}
+{"case": "c06", "text": "kal 5 baje bank jana hai", "ids": []}
+{"case": "c06", "text": " kal 5 baje bank jana hai ", "ids": []}
+{"case": "c06", "text": " kal 5 baje bank jana hai ", "ids": []}
+{"case": "c07", "text": "parso subah doodh wale ko paise dene hai", "ids": []}
+{"case": "c07", "text": " parso subah doodh wale ko paise dene hai ", "ids": []}
+{"case": "c07", "text": " parso subah doodh wale ko paise dene hai ", "ids": []}
+{"case": "c08", "text": "Buy a new pressure cooker sometime", "ids": []}
+{"case": "c08", "text": " buy a new pressure cooker sometime ", "ids": []}
+{"case": "c08", "text": " buy a new pressure cooker sometime ", "ids": []}
+{"case": "c09", "text": "Call Sharma ji at 11 tomorrow", "ids": []}
+{"case": "c09", "text": " call sharma ji at 11 tomorrow ", "ids": []}
+{"case": "c09", "text": " call sharma ji at 11 tomorrow ", "ids": []}
+{"case": "c10", "text": "pick up dry cleaning tonight", "ids": []}
+{"case": "c10", "text": " pick up dry cleaning tonight ", "ids": []}
+{"case": "c10", "text": " pick up dry cleaning tonight ", "ids": []}
+{"case": "r01", "text": "Water the plants every day at 7 am", "ids": []}
+{"case": "r01", "text": " water the plants every day at 7 am ", "ids": []}
+{"case": "r01", "text": " water the plants every day at 7 am ", "ids": []}
+{"case": "r02", "text": "yoga class every tuesday, thursday and saturday at 6:30 am", "ids": []}
+{"case": "r02", "text": " yoga class every tuesday", "ids": []}
+{"case": "r02", "text": "thursday", "ids": []}
+{"case": "r02", "text": "saturday at 6:30 am ", "ids": []}
+{"case": "r02", "text": " yoga class every tuesday , thursday , saturday at 6:30 am ", "ids": []}
+{"case": "r03", "text": "pay society maintenance on the 10th of every month", "ids": []}
+{"case": "r03", "text": " pay society maintenance on the 10th of every month ", "ids": []}
+{"case": "r03", "text": " pay society maintenance on the 10th of every month ", "ids": []}
+{"case": "r04", "text": "credit card bill on the last day of every month", "ids": []}
+{"case": "r04", "text": " credit card bill on the last day of every month ", "ids": []}
+{"case": "r04", "text": " credit card bill on the last day of every month ", "ids": []}
+{"case": "r05", "text": "Wedding anniversary every year on 22 November", "ids": []}
+{"case": "r05", "text": " wedding anniversary every year on 22 november ", "ids": []}
+{"case": "r05", "text": " wedding anniversary every year on 22 november ", "ids": []}
+{"case": "r06", "text": "har mahine ki 7 tarikh ko SIP ka paisa daalna", "ids": []}
+{"case": "r06", "text": " har mahine ki 7 tarikh ko sip ka paisa daalna ", "ids": []}
+{"case": "r06", "text": " har mahine ki 7 tarikh ko sip ka paisa daalna ", "ids": []}
+{"case": "r07", "text": "take out the garbage every sunday and wednesday night", "ids": []}
+{"case": "r07", "text": " take out the garbage every sunday", "ids": []}
+{"case": "r07", "text": "wednesday night ", "ids": []}
+{"case": "r07", "text": " take out the garbage every sunday , wednesday night ", "ids": []}
+{"case": "r08", "text": "roz raat 10 baje BP ki dawai", "ids": []}
+{"case": "r08", "text": " roz raat 10 baje bp ki dawai ", "ids": []}
+{"case": "r08", "text": " roz raat 10 baje bp ki dawai ", "ids": []}
+{"case": "r09", "text": "Car service every year on 5 March, remind me 7 days before", "ids": []}
+{"case": "r09", "text": " car service every year on 5 march", "ids": []}
+{"case": "r09", "text": "remind me 7 days before ", "ids": []}
+{"case": "r09", "text": " car service every year on 5 march", "ids": []}
+{"case": "r09", "text": "remind me 7 days before ", "ids": []}
+{"case": "r10", "text": "Pay rent on the 5th every month", "ids": []}
+{"case": "r10", "text": " pay rent on the 5th every month ", "ids": []}
+{"case": "r10", "text": " pay rent on the 5th every month ", "ids": []}
+{"case": "e01", "text": "bread expires on saturday", "ids": []}
+{"case": "e01", "text": " bread expires on saturday ", "ids": []}
+{"case": "e01", "text": " bread expires on saturday ", "ids": []}
+{"case": "e02", "text": "Milk packet expires tomorrow", "ids": []}
+{"case": "e02", "text": " milk packet expires tomorrow ", "ids": []}
+{"case": "e02", "text": " milk packet expires tomorrow ", "ids": []}
+{"case": "e03", "text": "cough syrup expires on 15/01/2027", "ids": []}
+{"case": "e03", "text": " cough syrup expires on 15/01/2027 ", "ids": []}
+{"case": "e03", "text": " cough syrup expires on 15/01/2027 ", "ids": []}
+{"case": "e04", "text": "My driving licence expires on 3 March 2027", "ids": []}
+{"case": "e04", "text": " my driving licence expires on 3 march 2027 ", "ids": []}
+{"case": "e04", "text": " my driving licence expires on 3 march 2027 ", "ids": []}
+{"case": "e05", "text": "paneer ki expiry parso hai", "ids": []}
+{"case": "e05", "text": " paneer ki expiry parso hai ", "ids": []}
+{"case": "e05", "text": " paneer ki expiry parso hai ", "ids": []}
+{"case": "b01", "text": "DTH recharge on the 20th", "ids": []}
+{"case": "b01", "text": " dth recharge on the 20th ", "ids": []}
+{"case": "b01", "text": " dth recharge on the 20th ", "ids": []}
+{"case": "b02", "text": "agle mahine ki 2 tarikh ko bijli ka bill bharna hai", "ids": []}
+{"case": "b02", "text": " agle mahine ki 2 tarikh ko bijli ka bill bharna hai ", "ids": []}
+{"case": "b02", "text": " agle mahine ki 2 tarikh ko bijli ka bill bharna hai ", "ids": []}
+{"case": "d01", "text": "Car insurance renewal due on 18 Dec, important", "ids": []}
+{"case": "d01", "text": " car insurance renewal due on 18 dec", "ids": []}
+{"case": "d01", "text": "important ", "ids": []}
+{"case": "d01", "text": " car insurance renewal due on 18 dec , important ", "ids": []}
+{"case": "d02", "text": "end of month tak passport size photos banwane hai", "ids": []}
+{"case": "d02", "text": " end of month tak passport size photos banwane hai ", "ids": []}
+{"case": "d02", "text": " end of month tak passport size photos banwane hai ", "ids": []}
+{"case": "d03", "text": "PAN card update karna hai 15 november tak, urgent", "ids": []}
+{"case": "d03", "text": " pan card update karna hai 15 november tak", "ids": []}
+{"case": "d03", "text": "urgent ", "ids": []}
+{"case": "d03", "text": " pan card update karna hai 15 november tak , urgent ", "ids": []}
+{"case": "k01", "text": "paid the rent", "ids": [12]}
+{"case": "k01", "text": " paid the rent ", "ids": [12]}
+{"case": "k01", "text": " paid the rent ", "ids": [12]}
+{"case": "k02", "text": "kal light bill bhar diya", "ids": [15]}
+{"case": "k02", "text": " kal light bill bhar diya ", "ids": [15]}
+{"case": "k02", "text": " kal light bill bhar diya ", "ids": [15]}
+{"case": "k03", "text": "booked the gas cylinder", "ids": [31]}
+{"case": "k03", "text": " booked the gas cylinder ", "ids": [31]}
+{"case": "k03", "text": " booked the gas cylinder ", "ids": [31]}
+{"case": "k04", "text": "LIC premium ho gaya", "ids": [18]}
+{"case": "k04", "text": " lic premium ho gaya ", "ids": [18]}
+{"case": "k04", "text": " lic premium ho gaya ", "ids": [18]}
+{"case": "k05", "text": "passport renewal done finally", "ids": [50]}
+{"case": "k05", "text": " passport renewal done finally ", "ids": [50]}
+{"case": "k05", "text": " passport renewal done finally ", "ids": [50]}
+{"case": "s01", "text": "remind me about rent tomorrow evening", "ids": [12]}
+{"case": "s01", "text": " remind me about rent tomorrow evening ", "ids": [12]}
+{"case": "s01", "text": " remind me about rent tomorrow evening ", "ids": [12]}
+{"case": "s02", "text": "recharge wala reminder parso subah dena", "ids": [23]}
+{"case": "s02", "text": " recharge wala reminder parso subah dena ", "ids": [23]}
+{"case": "s02", "text": " recharge wala reminder parso subah dena ", "ids": [23]}
+{"case": "s03", "text": "remind me about the LIC premium on Monday", "ids": [18]}
+{"case": "s03", "text": " remind me about the lic premium on monday ", "ids": [18]}
+{"case": "s03", "text": " remind me about the lic premium on monday ", "ids": [18]}
+{"case": "s04", "text": "remind me about maid salary tomorrow morning", "ids": [30]}
+{"case": "s04", "text": " remind me about maid salary tomorrow morning ", "ids": [30]}
+{"case": "s04", "text": " remind me about maid salary tomorrow morning ", "ids": [30]}
+{"case": "u01", "text": "move the electricity bill to the 3rd", "ids": [15]}
+{"case": "u01", "text": " move the electricity bill to the 3rd ", "ids": [15]}
+{"case": "u01", "text": " move the electricity bill to the 3rd ", "ids": [15]}
+{"case": "u02", "text": "mark LIC premium as important", "ids": [18]}
+{"case": "u02", "text": " mark lic premium as important ", "ids": [18]}
+{"case": "u02", "text": " mark lic premium as important ", "ids": [18]}
+{"case": "u03", "text": "passport renewal ka date 10 january kar do", "ids": [27]}
+{"case": "u03", "text": " passport renewal ka date 10 january kar do ", "ids": [27]}
+{"case": "u03", "text": " passport renewal ka date 10 january kar do ", "ids": [27]}
+{"case": "u04", "text": "push the water bill by a week", "ids": [34]}
+{"case": "u04", "text": " push the water bill by a week ", "ids": [34]}
+{"case": "u04", "text": " push the water bill by a week ", "ids": [34]}
+{"case": "u05", "text": "gas cylinder booking ka time shaam 6 baje kar do", "ids": [70]}
+{"case": "u05", "text": " gas cylinder booking ka time shaam 6 baje kar do ", "ids": [70]}
+{"case": "u05", "text": " gas cylinder booking ka time shaam 6 baje kar do ", "ids": [70]}
+{"case": "x01", "text": "delete the curd reminder", "ids": [21]}
+{"case": "x01", "text": " delete the curd reminder ", "ids": [21]}
+{"case": "x01", "text": " delete the curd reminder ", "ids": [21]}
+{"case": "x02", "text": "cancel the gas cylinder task", "ids": [31]}
+{"case": "x02", "text": " cancel the gas cylinder task ", "ids": [31]}
+{"case": "x02", "text": " cancel the gas cylinder task ", "ids": [31]}
+{"case": "x03", "text": "remove the recharge one", "ids": [61]}
+{"case": "x03", "text": " remove the recharge one ", "ids": [61]}
+{"case": "x03", "text": " remove the recharge one ", "ids": [61]}
+{"case": "q01", "text": "what's due this week?", "ids": []}
+{"case": "q01", "text": " what's due this week? ", "ids": []}
+{"case": "q01", "text": " what's due this week? ", "ids": []}
+{"case": "q02", "text": "aaj kya karna hai", "ids": []}
+{"case": "q02", "text": " aaj kya karna hai ", "ids": []}
+{"case": "q02", "text": " aaj kya karna hai ", "ids": []}
+{"case": "q03", "text": "anything overdue?", "ids": []}
+{"case": "q03", "text": " anything overdue? ", "ids": []}
+{"case": "q03", "text": " anything overdue? ", "ids": []}
+{"case": "q04", "text": "agle hafte kya due hai", "ids": []}
+{"case": "q04", "text": " agle hafte kya due hai ", "ids": []}
+{"case": "q04", "text": " agle hafte kya due hai ", "ids": []}
+{"case": "q05", "text": "show me everything on my list", "ids": []}
+{"case": "q05", "text": " show me everything on my list ", "ids": []}
+{"case": "q05", "text": " show me everything on my list ", "ids": []}
+{"case": "a01", "text": "bill paid", "ids": []}
+{"case": "a01", "text": " bill paid ", "ids": []}
+{"case": "a01", "text": " bill paid ", "ids": []}
+{"case": "a02", "text": "move the bill to friday", "ids": []}
+{"case": "a02", "text": " move the bill to friday ", "ids": []}
+{"case": "a02", "text": " move the bill to friday ", "ids": []}
+{"case": "a03", "text": "remind me about the salary and the bill tomorrow", "ids": [30]}
+{"case": "a03", "text": " remind me about the salary", "ids": [30]}
+{"case": "a03", "text": "the bill tomorrow ", "ids": []}
+{"case": "a03", "text": " remind me about the salary , the bill tomorrow ", "ids": [30]}
+{"case": "m01", "text": "paid the broadband bill", "ids": []}
+{"case": "m01", "text": " paid the broadband bill ", "ids": []}
+{"case": "m01", "text": " paid the broadband bill ", "ids": []}
+{"case": "m02", "text": "delete the dentist appointment", "ids": []}
+{"case": "m02", "text": " delete the dentist appointment ", "ids": []}
+{"case": "m02", "text": " delete the dentist appointment ", "ids": []}
+{"case": "m03", "text": "gym wala task hata do", "ids": []}
+{"case": "m03", "text": " gym wala task hata do ", "ids": []}
+{"case": "m03", "text": " gym wala task hata do ", "ids": []}
+{"case": "t01", "text": "paid the rent, and add buy groceries tomorrow", "ids": []}
+{"case": "t01", "text": " paid the rent", "ids": [12]}
+{"case": "t01", "text": "add buy groceries tomorrow ", "ids": []}
+{"case": "t01", "text": " paid the rent", "ids": [12]}
+{"case": "t01", "text": "add buy groceries tomorrow ", "ids": []}
+{"case": "t02", "text": "electricity bill bhar diya, water bill ko 20 tarikh kar do", "ids": []}
+{"case": "t02", "text": " electricity bill bhar diya", "ids": [15]}
+{"case": "t02", "text": "water bill ko 20 tarikh kar do ", "ids": [34]}
+{"case": "t02", "text": " electricity bill bhar diya", "ids": [15]}
+{"case": "t02", "text": "water bill ko 20 tarikh kar do ", "ids": [34]}
+{"case": "t03", "text": "curd is finished so delete it, and add new curd expiring on friday", "ids": []}
+{"case": "t03", "text": " curd is finished so delete it", "ids": [21]}
+{"case": "t03", "text": "add new curd expiring on friday ", "ids": []}
+{"case": "t03", "text": " curd is finished so delete it", "ids": [21]}
+{"case": "t03", "text": "add new curd expiring on friday ", "ids": []}
+{"case": "y01", "text": "recharge my mom's fone on satrday", "ids": [23]}
+{"case": "y01", "text": " recharge my mom's fone on satrday ", "ids": [23]}
+{"case": "y01", "text": " recharge my mom's fone on satrday ", "ids": [23]}
+{"case": "y02", "text": "pyed the rnt", "ids": [12]}
+{"case": "y02", "text": " pyed the rnt ", "ids": [12]}
+{"case": "y02", "text": " pyed the rnt ", "ids": [12]}
+{"case": "y03", "text": "paneer expirs on thrusday", "ids": []}
+{"case": "y03", "text": " paneer expirs on thrusday ", "ids": []}
+{"case": "y03", "text": " paneer expirs on thrusday ", "ids": []}
+{"case": "n01", "text": "asdfgh qwerty", "ids": []}
+{"case": "n01", "text": " asdfgh qwerty ", "ids": []}
+{"case": "n01", "text": " asdfgh qwerty ", "ids": []}
+{"case": "n02", "text": "what's the capital of France?", "ids": []}
+{"case": "n02", "text": " what's the capital of france? ", "ids": []}
+{"case": "n02", "text": " what's the capital of france? ", "ids": []}
+{"case": "n03", "text": "hmm ok", "ids": []}
+{"case": "n03", "text": " hmm ok ", "ids": []}
+{"case": "n03", "text": " hmm ok ", "ids": []}
+{"case": "o01", "text": "kal subah gas cylinder book karna", "ids": []}
+{"case": "o01", "text": " kal subah gas cylinder book karna ", "ids": []}
+{"case": "o01", "text": " kal subah gas cylinder book karna ", "ids": []}
+{"case": "o02", "text": "next friday doctor checkup", "ids": []}
+{"case": "o02", "text": " next friday doctor checkup ", "ids": []}
+{"case": "o02", "text": " next friday doctor checkup ", "ids": []}
+{"case": "x001", "text": "electrician kal 4 baje aayega yaad dila dena", "ids": []}
+{"case": "x001", "text": " electrician kal 4 baje aayega yaad dila dena ", "ids": []}
+{"case": "x001", "text": " electrician kal 4 baje aayega yaad dila dena ", "ids": []}
+{"case": "x002", "text": "hey can you remind me to return the library books day after tomorrow", "ids": []}
+{"case": "x002", "text": " hey can you remind me to return the library books day after tomorrow ", "ids": []}
+{"case": "x002", "text": " hey can you remind me to return the library books day after tomorrow ", "ids": []}
+{"case": "x003", "text": "evry weekday 830 am bp tablet", "ids": []}
+{"case": "x003", "text": " every weekday 830 am bp tablet ", "ids": []}
+{"case": "x003", "text": " every weekday 830 am bp tablet ", "ids": []}
+{"case": "x004", "text": "roz raat 10 baje plants ko paani dena hai", "ids": []}
+{"case": "x004", "text": " roz raat 10 baje plants ko paani dena hai ", "ids": []}
+{"case": "x004", "text": " roz raat 10 baje plants ko paani dena hai ", "ids": []}
+{"case": "x005", "text": "my SIP of 5k gets debited on the 10th every month, remind me a day before", "ids": []}
+{"case": "x005", "text": " my sip of 5k gets debited on the 10th every month", "ids": []}
+{"case": "x005", "text": "remind me a day before ", "ids": []}
+{"case": "x005", "text": " my sip of 5k gets debited on the 10th every month", "ids": []}
+{"case": "x005", "text": "remind me a day before ", "ids": []}
+{"case": "x006", "text": "har mahine ke last din society maintenance bharna hai", "ids": []}
+{"case": "x006", "text": " har mahine ke last din society maintenance bharna hai ", "ids": []}
+{"case": "x006", "text": " har mahine ke last din society maintenance bharna hai ", "ids": []}
+{"case": "x007", "text": "mummy ka bday 14 feb ko hota hai har saal yaad dilana", "ids": []}
+{"case": "x007", "text": " mummy ka bday 14 feb ko hota hai har saal yaad dilana ", "ids": []}
+{"case": "x007", "text": " mummy ka bday 14 feb ko hota hai har saal yaad dilana ", "ids": []}
+{"case": "x008", "text": "parents anniversary 3rd december, remind me 2 days before every year", "ids": []}
+{"case": "x008", "text": " parents anniversary 3rd december", "ids": []}
+{"case": "x008", "text": "remind me 2 days before every year ", "ids": []}
+{"case": "x008", "text": " parents anniversary 3rd december", "ids": []}
+{"case": "x008", "text": "remind me 2 days before every year ", "ids": []}
+{"case": "x009", "text": "paneer expires on 15th", "ids": []}
+{"case": "x009", "text": " paneer expires on 15th ", "ids": []}
+{"case": "x009", "text": " paneer expires on 15th ", "ids": []}
+{"case": "x010", "text": "doodh kal expire ho jayega", "ids": []}
+{"case": "x010", "text": " doodh kal expire ho jayega ", "ids": []}
+{"case": "x010", "text": " doodh kal expire ho jayega ", "ids": []}
+{"case": "x011", "text": "cc bil 18450 due on 2nd dec", "ids": []}
+{"case": "x011", "text": " cc bil 18450 due on 2nd dec ", "ids": []}
+{"case": "x011", "text": " cc bil 18450 due on 2nd dec ", "ids": []}
+{"case": "x012", "text": "passport expires on 20 aug 2027, remind me 60 days before", "ids": []}
+{"case": "x012", "text": " passport expires on 20 aug 2027", "ids": []}
+{"case": "x012", "text": "remind me 60 days before ", "ids": []}
+{"case": "x012", "text": " passport expires on 20 aug 2027", "ids": []}
+{"case": "x012", "text": "remind me 60 days before ", "ids": []}
+{"case": "x013", "text": "paid the elec bil", "ids": [4]}
+{"case": "x013", "text": " paid the elec bil ", "ids": [4]}
+{"case": "x013", "text": " paid the elec bil ", "ids": [4]}
+{"case": "x014", "text": "aaj ka gym ho gaya", "ids": [46]}
+{"case": "x014", "text": " aaj ka gym ho gaya ", "ids": [46]}
+{"case": "x014", "text": " aaj ka gym ho gaya ", "ids": [46]}
+{"case": "x015", "text": "snooze the insurance one till saturday", "ids": [23]}
+{"case": "x015", "text": " snooze the insurance one till saturday ", "ids": [23]}
+{"case": "x015", "text": " snooze the insurance one till saturday ", "ids": [23]}
+{"case": "x016", "text": "plumber wala kal subah tak tal do", "ids": [17]}
+{"case": "x016", "text": " plumber wala kal subah tak tal do ", "ids": [17]}
+{"case": "x016", "text": " plumber wala kal subah tak tal do ", "ids": [17]}
+{"case": "x017", "text": "remind me about calling mom in an hour", "ids": [64]}
+{"case": "x017", "text": " remind me about calling mom in an hour ", "ids": [64]}
+{"case": "x017", "text": " remind me about calling mom in an hour ", "ids": [64]}
+{"case": "x018", "text": "move rent to 3rd", "ids": [52]}
+{"case": "x018", "text": " move rent to 3rd ", "ids": [52]}
+{"case": "x018", "text": " move rent to 3rd ", "ids": [52]}
+{"case": "x019", "text": "dentist wala 5:30 kar do", "ids": [38]}
+{"case": "x019", "text": " dentist wala 5:30 kar do ", "ids": [38]}
+{"case": "x019", "text": " dentist wala 5:30 kar do ", "ids": [38]}
+{"case": "x020", "text": "delete the diwali shopping reminder", "ids": [61]}
+{"case": "x020", "text": " delete the diwali shopping reminder ", "ids": [61]}
+{"case": "x020", "text": " delete the diwali shopping reminder ", "ids": [61]}
+{"case": "x021", "text": "what do i have today", "ids": []}
+{"case": "x021", "text": " what do i have today ", "ids": []}
+{"case": "x021", "text": " what do i have today ", "ids": []}
+{"case": "x022", "text": "is hafte kya kya hai", "ids": []}
+{"case": "x022", "text": " is hafte kya kya hai ", "ids": []}
+{"case": "x022", "text": " is hafte kya kya hai ", "ids": []}
+{"case": "x023", "text": "anythng overdue??", "ids": []}
+{"case": "x023", "text": " anythng overdue?? ", "ids": []}
+{"case": "x023", "text": " anythng overdue?? ", "ids": []}
+{"case": "x024", "text": "kal ka kya scene hai", "ids": []}
+{"case": "x024", "text": " kal ka kya scene hai ", "ids": []}
+{"case": "x024", "text": " kal ka kya scene hai ", "ids": []}
+{"case": "x025", "text": "show me everything on my list", "ids": []}
+{"case": "x025", "text": " show me everything on my list ", "ids": []}
+{"case": "x025", "text": " show me everything on my list ", "ids": []}
+{"case": "x026", "text": "agle hafte ka list dikhao", "ids": []}
+{"case": "x026", "text": " agle hafte ka list dikhao ", "ids": []}
+{"case": "x026", "text": " agle hafte ka list dikhao ", "ids": []}
+{"case": "x027", "text": "what all is due this month", "ids": []}
+{"case": "x027", "text": " what all is due this month ", "ids": []}
+{"case": "x027", "text": " what all is due this month ", "ids": []}
+{"case": "x028", "text": "bill bhar diya", "ids": []}
+{"case": "x028", "text": " bill bhar diya ", "ids": []}
+{"case": "x028", "text": " bill bhar diya ", "ids": []}
+{"case": "x029", "text": "dat thing is done", "ids": []}
+{"case": "x029", "text": " dat thing is done ", "ids": []}
+{"case": "x029", "text": " dat thing is done ", "ids": []}
+{"case": "x030", "text": "snooz it 2 tmrw", "ids": []}
+{"case": "x030", "text": " snooz it 2 tomorrow ", "ids": []}
+{"case": "x030", "text": " snooz it 2 tomorrow ", "ids": []}
+{"case": "x031", "text": "rahul ko call kar liya", "ids": [21, 35]}
+{"case": "x031", "text": " rahul ko call kar liya ", "ids": [21, 35]}
+{"case": "x031", "text": " rahul ko call kar liya ", "ids": [21, 35]}
+{"case": "x032", "text": "medicine refill ho gaya", "ids": [7, 8]}
+{"case": "x032", "text": " medicine refill ho gaya ", "ids": [7, 8]}
+{"case": "x032", "text": " medicine refill ho gaya ", "ids": [7, 8]}
+{"case": "x033", "text": "move it to friday", "ids": []}
+{"case": "x033", "text": " move it to friday ", "ids": []}
+{"case": "x033", "text": " move it to friday ", "ids": []}
+{"case": "x034", "text": "doctor wala next week kar do", "ids": [14, 15]}
+{"case": "x034", "text": " doctor wala next week kar do ", "ids": [14, 15]}
+{"case": "x034", "text": " doctor wala next week kar do ", "ids": [14, 15]}
+{"case": "x035", "text": "delte the remindr", "ids": []}
+{"case": "x035", "text": " delte the remindr ", "ids": []}
+{"case": "x035", "text": " delte the remindr ", "ids": []}
+{"case": "x036", "text": "uska time 6 baje kar do", "ids": []}
+{"case": "x036", "text": " uska time 6 baje kar do ", "ids": []}
+{"case": "x036", "text": " uska time 6 baje kar do ", "ids": []}
+{"case": "x037", "text": "insurance renewed", "ids": [23, 24]}
+{"case": "x037", "text": " insurance renewed ", "ids": [23, 24]}
+{"case": "x037", "text": " insurance renewed ", "ids": [23, 24]}
+{"case": "x038", "text": "mark passport renewl as done", "ids": []}
+{"case": "x038", "text": " mark passport renewl as done ", "ids": []}
+{"case": "x038", "text": " mark passport renewl as done ", "ids": []}
+{"case": "x039", "text": "gas booking wala delete kar do", "ids": []}
+{"case": "x039", "text": " gas booking wala delete kar do ", "ids": []}
+{"case": "x039", "text": " gas booking wala delete kar do ", "ids": []}
+{"case": "x040", "text": "snooze the dentist reminder to monday", "ids": []}
+{"case": "x040", "text": " snooze the dentist reminder to monday ", "ids": []}
+{"case": "x040", "text": " snooze the dentist reminder to monday ", "ids": []}
+{"case": "x041", "text": "car ka PUC ho gaya", "ids": []}
+{"case": "x041", "text": " car ka puc ho gaya ", "ids": []}
+{"case": "x041", "text": " car ka puc ho gaya ", "ids": []}
+{"case": "x042", "text": "move the school fees reminder to the 10th", "ids": []}
+{"case": "x042", "text": " move the school fees reminder to the 10th ", "ids": []}
+{"case": "x042", "text": " move the school fees reminder to the 10th ", "ids": []}
+{"case": "x043", "text": "aadhaar update wala kab hai", "ids": []}
+{"case": "x043", "text": " aadhaar update wala kab hai ", "ids": []}
+{"case": "x043", "text": " aadhaar update wala kab hai ", "ids": []}
+{"case": "x044", "text": "done with yoga class", "ids": []}
+{"case": "x044", "text": " done with yoga class ", "ids": []}
+{"case": "x044", "text": " done with yoga class ", "ids": []}
+{"case": "x045", "text": "emi paid", "ids": []}
+{"case": "x045", "text": " emi paid ", "ids": []}
+{"case": "x045", "text": " emi paid ", "ids": []}
+{"case": "x046", "text": "lol", "ids": []}
+{"case": "x046", "text": " lol ", "ids": []}
+{"case": "x046", "text": " lol ", "ids": []}
+{"case": "x047", "text": "whats d weather in pune today", "ids": []}
+{"case": "x047", "text": " whats d weather in pune today ", "ids": []}
+{"case": "x047", "text": " whats d weather in pune today ", "ids": []}
+{"case": "x048", "text": "tell me a joke", "ids": []}
+{"case": "x048", "text": " tell me a joke ", "ids": []}
+{"case": "x048", "text": " tell me a joke ", "ids": []}
+{"case": "x049", "text": "asdfghjkl", "ids": []}
+{"case": "x049", "text": " asdfghjkl ", "ids": []}
+{"case": "x049", "text": " asdfghjkl ", "ids": []}
+{"case": "x050", "text": "tum kaun ho yaar", "ids": []}
+{"case": "x050", "text": " tum kaun ho yaar ", "ids": []}
+{"case": "x050", "text": " tum kaun ho yaar ", "ids": []}
+{"case": "x051", "text": "ok thanks", "ids": []}
+{"case": "x051", "text": " ok thanks ", "ids": []}
+{"case": "x051", "text": " ok thanks ", "ids": []}
+{"case": "x052", "text": "who won the match yesterday", "ids": []}
+{"case": "x052", "text": " who won the match yesterday ", "ids": []}
+{"case": "x052", "text": " who won the match yesterday ", "ids": []}
+{"case": "x053", "text": "paid rent and wifi bill", "ids": []}
+{"case": "x053", "text": " paid rent", "ids": [52]}
+{"case": "x053", "text": "wifi bill ", "ids": [53]}
+{"case": "x053", "text": " paid rent , wifi bill ", "ids": []}
+{"case": "x054", "text": "kal subah 9 baje gas booking karni hai aur parso shaam dhobi se kapde lene hai", "ids": []}
+{"case": "x054", "text": " kal subah 9 baje gas booking karni hai", "ids": []}
+{"case": "x054", "text": "parso shaam dhobi se kapde lene hai ", "ids": []}
+{"case": "x054", "text": " kal subah 9 baje gas booking karni hai , parso shaam dhobi se kapde lene hai ", "ids": []}
+{"case": "x055", "text": "gym done, snooze plumber to sunday", "ids": []}
+{"case": "x055", "text": " gym done", "ids": [46]}
+{"case": "x055", "text": "snooze plumber to sunday ", "ids": [17]}
+{"case": "x055", "text": " gym done", "ids": [46]}
+{"case": "x055", "text": "snooze plumber to sunday ", "ids": [17]}
+{"case": "x056", "text": "milk bread n paneer all expire on fri", "ids": []}
+{"case": "x056", "text": " milk bread", "ids": []}
+{"case": "x056", "text": "paneer all expire on fri ", "ids": []}
+{"case": "x056", "text": " milk bread", "ids": []}
+{"case": "x056", "text": "paneer all expire on fri ", "ids": []}
+{"case": "x057", "text": "delete the diwali shopping one and add fix leaking tap this weekend", "ids": [61]}
+{"case": "x057", "text": " delete the diwali shopping one", "ids": [61]}
+{"case": "x057", "text": "add fix leaking tap this weekend ", "ids": []}
+{"case": "x057", "text": " delete the diwali shopping one", "ids": [61]}
+{"case": "x057", "text": "add fix leaking tap this weekend ", "ids": []}
+{"case": "x058", "text": "hey can you remind me to pay school fees on the 1st of next month and also remind me to do web check-in on the 12th at 6am", "ids": []}
+{"case": "x058", "text": " hey can you remind me to pay school fees on the 1st of next month", "ids": []}
+{"case": "x058", "text": "remind me to do web check-in on the 12th at 6am ", "ids": []}
+{"case": "x058", "text": " hey can you remind me to pay school fees on the 1st of next month", "ids": []}
+{"case": "x058", "text": "remind me to do web check-in on the 12th at 6am ", "ids": []}
+{"case": "x059", "text": "electricity bill bhar diya, water bill kal tak snooze karo", "ids": []}
+{"case": "x059", "text": " electricity bill bhar diya", "ids": [4]}
+{"case": "x059", "text": "water bill kal tak snooze karo ", "ids": [11]}
+{"case": "x059", "text": " electricity bill bhar diya", "ids": [4]}
+{"case": "x059", "text": "water bill kal tak snooze karo ", "ids": [11]}
+{"case": "x060", "text": "add buy diwali gifts by friday and call didi tonite 9", "ids": []}
+{"case": "x060", "text": " add buy diwali gifts by friday", "ids": []}
+{"case": "x060", "text": "call didi tonight 9 ", "ids": []}
+{"case": "x060", "text": " add buy diwali gifts by friday", "ids": []}
+{"case": "x060", "text": "call didi tonight 9 ", "ids": []}
+{"case": "x061", "text": "dog vaccine next tuesday at 11 and car PUC expires end of month", "ids": []}
+{"case": "x061", "text": " dog vaccine next tuesday at 11", "ids": []}
+{"case": "x061", "text": "car puc expires end of month ", "ids": []}
+{"case": "x061", "text": " dog vaccine next tuesday at 11", "ids": []}
+{"case": "x061", "text": "car puc expires end of month ", "ids": []}
+{"case": "x062", "text": "tap theek ho gaya, electrician wala hata do", "ids": []}
+{"case": "x062", "text": " tap theek ho gaya", "ids": [70]}
+{"case": "x062", "text": "electrician wala hata do ", "ids": [71]}
+{"case": "x062", "text": " tap theek ho gaya", "ids": [70]}
+{"case": "x062", "text": "electrician wala hata do ", "ids": [71]}
+{"case": "x063", "text": "whats due tomorrow? also add buy bread tomorrow morning", "ids": []}
+{"case": "x063", "text": " whats due tomorrow?", "ids": []}
+{"case": "x063", "text": "add buy bread tomorrow morning ", "ids": []}
+{"case": "x063", "text": " whats due tomorrow?", "ids": []}
+{"case": "x063", "text": "add buy bread tomorrow morning ", "ids": []}
+{"case": "x064", "text": "pay emi on 5th evry month, sip 10th n cc bill 18th every month", "ids": []}
+{"case": "x064", "text": " pay emi on 5th every month", "ids": []}
+{"case": "x064", "text": "sip 10th", "ids": []}
+{"case": "x064", "text": "cc bill 18th every month ", "ids": []}
+{"case": "x064", "text": " pay emi on 5th every month , sip 10th , cc bill 18th every month ", "ids": []}
+{"case": "x065", "text": "next weekend clean the balcony", "ids": []}
+{"case": "x065", "text": " next weekend clean the balcony ", "ids": []}
+{"case": "x065", "text": " next weekend clean the balcony ", "ids": []}
+{"case": "x066", "text": "coming monday ko car service ke liye dena hai", "ids": []}
+{"case": "x066", "text": " coming monday ko car service ke liye dena hai ", "ids": []}
+{"case": "x066", "text": " coming monday ko car service ke liye dena hai ", "ids": []}
+{"case": "x067", "text": "doctor follow up in two weeks", "ids": []}
+{"case": "x067", "text": " doctor follow up in two weeks ", "ids": []}
+{"case": "x067", "text": " doctor follow up in two weeks ", "ids": []}
+{"case": "x068", "text": "15 tarikh ko bijli ka bill bharna hai", "ids": []}
+{"case": "x068", "text": " 15 tarikh ko bijli ka bill bharna hai ", "ids": []}
+{"case": "x068", "text": " 15 tarikh ko bijli ka bill bharna hai ", "ids": []}
+{"case": "x069", "text": "agle mahine 5 ko car ka insurance renew karna hai", "ids": []}
+{"case": "x069", "text": " agle mahine 5 ko car ka insurance renew karna hai ", "ids": []}
+{"case": "x069", "text": " agle mahine 5 ko car ka insurance renew karna hai ", "ids": []}
+{"case": "x070", "text": "aaj raat dawai leni hai yaad dilana", "ids": []}
+{"case": "x070", "text": " aaj raat dawai leni hai yaad dilana ", "ids": []}
+{"case": "x070", "text": " aaj raat dawai leni hai yaad dilana ", "ids": []}
+{"case": "x071", "text": "submit expense claims at work by end of this week", "ids": []}
+{"case": "x071", "text": " submit expense claims at work by end of this week ", "ids": []}
+{"case": "x071", "text": " submit expense claims at work by end of this week ", "ids": []}
+{"case": "x072", "text": "web check-in opens tonight 11, remind me", "ids": []}
+{"case": "x072", "text": " web check-in opens tonight 11", "ids": []}
+{"case": "x072", "text": "remind me ", "ids": []}
+{"case": "x072", "text": " web check-in opens tonight 11", "ids": []}
+{"case": "x072", "text": "remind me ", "ids": []}
+{"case": "x073", "text": "tmrw noon call the insurance guy", "ids": []}
+{"case": "x073", "text": " tomorrow noon call the insurance guy ", "ids": []}
+{"case": "x073", "text": " tomorrow noon call the insurance guy ", "ids": []}
+{"case": "x074", "text": "gym tmrw at 7", "ids": []}
+{"case": "x074", "text": " gym tomorrow at 7 ", "ids": []}
+{"case": "x074", "text": " gym tomorrow at 7 ", "ids": []}
+{"case": "x075", "text": "pick up dry cleaning today half past 6", "ids": []}
+{"case": "x075", "text": " pick up dry cleaning today half past 6 ", "ids": []}
+{"case": "x075", "text": " pick up dry cleaning today half past 6 ", "ids": []}
+{"case": "x076", "text": "drop kids @ school tmrw quarter to 9", "ids": []}
+{"case": "x076", "text": " drop kids @ school tomorrow quarter to 9 ", "ids": []}
+{"case": "x076", "text": " drop kids @ school tomorrow quarter to 9 ", "ids": []}
+{"case": "x077", "text": "parent teacher meeting on monday 6:30pm", "ids": []}
+{"case": "x077", "text": " parent teacher meeting on monday 6:30pm ", "ids": []}
+{"case": "x077", "text": " parent teacher meeting on monday 6:30pm ", "ids": []}
+{"case": "x078", "text": "agle mahine car ki servicing karwani hai", "ids": []}
+{"case": "x078", "text": " agle mahine car ki servicing karwani hai ", "ids": []}
+{"case": "x078", "text": " agle mahine car ki servicing karwani hai ", "ids": []}
+{"case": "x079", "text": "gym wala reminder hata do", "ids": [46]}
+{"case": "x079", "text": " gym wala reminder hata do ", "ids": [46]}
+{"case": "x079", "text": " gym wala reminder hata do ", "ids": [46]}
+{"case": "x080", "text": "pay society maintenance on 1st of next month", "ids": []}
+{"case": "x080", "text": " pay society maintenance on 1st of next month ", "ids": []}
+{"case": "x080", "text": " pay society maintenance on 1st of next month ", "ids": []}
+{"case": "x081", "text": "electricity bill due end of month", "ids": []}
+{"case": "x081", "text": " electricity bill due end of month ", "ids": []}
+{"case": "x081", "text": " electricity bill due end of month ", "ids": []}
+{"case": "x082", "text": "wife's birthday is tomorrow, 29 feb - remind me every year", "ids": []}
+{"case": "x082", "text": " wife's birthday is tomorrow", "ids": []}
+{"case": "x082", "text": "29 feb - remind me every year ", "ids": []}
+{"case": "x082", "text": " wife's birthday is tomorrow", "ids": []}
+{"case": "x082", "text": "29 feb - remind me every year ", "ids": []}
+{"case": "x083", "text": "kal shaam 7 baje doctor ka follow up hai", "ids": []}
+{"case": "x083", "text": " kal shaam 7 baje doctor ka follow up hai ", "ids": []}
+{"case": "x083", "text": " kal shaam 7 baje doctor ka follow up hai ", "ids": []}
+{"case": "x084", "text": "happy new year in advance!! remind me to pay rent on 5th", "ids": []}
+{"case": "x084", "text": " happy new year in advance!! remind me to pay rent on 5th ", "ids": []}
+{"case": "x084", "text": " happy new year in advance!! remind me to pay rent on 5th ", "ids": []}
+{"case": "x085", "text": "kal subah gym jaana hai yaad dila dena", "ids": []}
+{"case": "x085", "text": " kal subah gym jaana hai yaad dila dena ", "ids": []}
+{"case": "x085", "text": " kal subah gym jaana hai yaad dila dena ", "ids": []}
+{"case": "x086", "text": "agle saal se roz subah 6 baje walk pe jaana hai", "ids": []}
+{"case": "x086", "text": " agle saal se roz subah 6 baje walk pe jaana hai ", "ids": []}
+{"case": "x086", "text": " agle saal se roz subah 6 baje walk pe jaana hai ", "ids": []}
+{"case": "x087", "text": "gym every mon wed fri 6am", "ids": []}
+{"case": "x087", "text": " gym every mon wed fri 6am ", "ids": []}
+{"case": "x087", "text": " gym every mon wed fri 6am ", "ids": []}
+{"case": "x088", "text": "har sunday subah car wash", "ids": []}
+{"case": "x088", "text": " har sunday subah car wash ", "ids": []}
+{"case": "x088", "text": " har sunday subah car wash ", "ids": []}
+{"case": "x089", "text": "remind me to call nani every friday n monday evening", "ids": []}
+{"case": "x089", "text": " remind me to call nani every friday", "ids": []}
+{"case": "x089", "text": "monday evening ", "ids": []}
+{"case": "x089", "text": " remind me to call nani every friday , monday evening ", "ids": []}
+{"case": "x090", "text": "yoga every saturday and sunday 8am", "ids": []}
+{"case": "x090", "text": " yoga every saturday", "ids": []}
+{"case": "x090", "text": "sunday 8am ", "ids": []}
+{"case": "x090", "text": " yoga every saturday , sunday 8am ", "ids": []}
+{"case": "x091", "text": "har mahine 7 tarikh ko maid ki salary deni hai", "ids": []}
+{"case": "x091", "text": " har mahine 7 tarikh ko maid ki salary deni hai ", "ids": []}
+{"case": "x091", "text": " har mahine 7 tarikh ko maid ki salary deni hai ", "ids": []}
+{"case": "x092", "text": "on the 1st of every month pay the society maintenance", "ids": []}
+{"case": "x092", "text": " on the 1st of every month pay the society maintenance ", "ids": []}
+{"case": "x092", "text": " on the 1st of every month pay the society maintenance ", "ids": []}
+{"case": "x093", "text": "evry mrng thyroid tablet b4 breakfast", "ids": []}
+{"case": "x093", "text": " every morning thyroid tablet before breakfast ", "ids": []}
+{"case": "x093", "text": " every morning thyroid tablet before breakfast ", "ids": []}
+{"case": "x094", "text": "har mahine end mein credit card ka bill bharna", "ids": []}
+{"case": "x094", "text": " har mahine end mein credit card ka bill bharna ", "ids": []}
+{"case": "x094", "text": " har mahine end mein credit card ka bill bharna ", "ids": []}
+{"case": "x095", "text": "my car insurance renews every year on 12 march, remind me a week before", "ids": []}
+{"case": "x095", "text": " my car insurance renews every year on 12 march", "ids": []}
+{"case": "x095", "text": "remind me a week before ", "ids": []}
+{"case": "x095", "text": " my car insurance renews every year on 12 march", "ids": []}
+{"case": "x095", "text": "remind me a week before ", "ids": []}
+{"case": "x096", "text": "riya ka bday 9 nov ko hai, wish karna hai", "ids": []}
+{"case": "x096", "text": " riya ka bday 9 nov ko hai", "ids": []}
+{"case": "x096", "text": "wish karna hai ", "ids": []}
+{"case": "x096", "text": " riya ka bday 9 nov ko hai", "ids": []}
+{"case": "x096", "text": "wish karna hai ", "ids": []}
+{"case": "x097", "text": "fridge warrenty expires 3 jan 27", "ids": []}
+{"case": "x097", "text": " fridge warrenty expires 3 jan 27 ", "ids": []}
+{"case": "x097", "text": " fridge warrenty expires 3 jan 27 ", "ids": []}
+{"case": "x098", "text": "aadhaar mein address update karwana hai is saturday", "ids": []}
+{"case": "x098", "text": " aadhaar mein address update karwana hai is saturday ", "ids": []}
+{"case": "x098", "text": " aadhaar mein address update karwana hai is saturday ", "ids": []}
+{"case": "x099", "text": "gas ka bill 850 rs parso tak bharna hai", "ids": []}
+{"case": "x099", "text": " gas ka bill 850 rs parso tak bharna hai ", "ids": []}
+{"case": "x099", "text": " gas ka bill 850 rs parso tak bharna hai ", "ids": []}
+{"case": "x100", "text": "home loan EMI 32000 due on the 5th", "ids": []}
+{"case": "x100", "text": " home loan emi 32000 due on the 5th ", "ids": []}
+{"case": "x100", "text": " home loan emi 32000 due on the 5th ", "ids": []}
+{"case": "x101", "text": "renew driving licence, it expires on 18 june", "ids": []}
+{"case": "x101", "text": " renew driving licence", "ids": []}
+{"case": "x101", "text": "it expires on 18 june ", "ids": []}
+{"case": "x101", "text": " renew driving licence", "ids": []}
+{"case": "x101", "text": "it expires on 18 june ", "ids": []}
+{"case": "x102", "text": "remnd me 2 pick up medicnes frm chemist tmrw", "ids": []}
+{"case": "x102", "text": " remnd me 2 pick up medicnes frm chemist tomorrow ", "ids": []}
+{"case": "x102", "text": " remnd me 2 pick up medicnes frm chemist tomorrow ", "ids": []}
+{"case": "x103", "text": "yaar kal shaam 6 baje gym jana h pakka yaad dilana", "ids": []}
+{"case": "x103", "text": " yaar kal shaam 6 baje gym jana h pakka yaad dilana ", "ids": []}
+{"case": "x103", "text": " yaar kal shaam 6 baje gym jana h pakka yaad dilana ", "ids": []}
+{"case": "x104", "text": "bday wishs for anil on 22nd pls", "ids": []}
+{"case": "x104", "text": " bday wishs for anil on 22nd please ", "ids": []}
+{"case": "x104", "text": " bday wishs for anil on 22nd please ", "ids": []}
+{"case": "x105", "text": "ok so remind me to um book the gas cylinder like tomorrow afternoon i guess", "ids": []}
+{"case": "x105", "text": " ok so remind me to um book the gas cylinder like tomorrow afternoon i guess ", "ids": []}
+{"case": "x105", "text": " ok so remind me to um book the gas cylinder like tomorrow afternoon i guess ", "ids": []}
+{"case": "x106", "text": "lib book retrn due 21st", "ids": []}
+{"case": "x106", "text": " lib book retrn due 21st ", "ids": []}
+{"case": "x106", "text": " lib book retrn due 21st ", "ids": []}
+{"case": "x107", "text": "milk wala reminder parso tak aage kar do", "ids": [88]}
+{"case": "x107", "text": " milk wala reminder parso tak aage kar do ", "ids": [88]}
+{"case": "x107", "text": " milk wala reminder parso tak aage kar do ", "ids": [88]}
+{"case": "x108", "text": "dawai le li", "ids": [81]}
+{"case": "x108", "text": " dawai le li ", "ids": [81]}
+{"case": "x108", "text": " dawai le li ", "ids": [81]}
+{"case": "x109", "text": "rent wala 7 tarikh kar do", "ids": [52]}
+{"case": "x109", "text": " rent wala 7 tarikh kar do ", "ids": [52]}
+{"case": "x109", "text": " rent wala 7 tarikh kar do ", "ids": [52]}
+{"case": "x110", "text": "make the insurance one high priority", "ids": [24]}
+{"case": "x110", "text": " make the insurance one high priority ", "ids": [24]}
+{"case": "x110", "text": " make the insurance one high priority ", "ids": [24]}
+{"case": "y001", "text": "mummy ka bp check kr liya", "ids": [140]}
+{"case": "y001", "text": " mummy ka bp check kr liya ", "ids": [140]}
+{"case": "y001", "text": " mummy ka bp check kr liya ", "ids": [140]}
+{"case": "y002", "text": "paid my house rent", "ids": [103]}
+{"case": "y002", "text": " paid my house rent ", "ids": [103]}
+{"case": "y002", "text": " paid my house rent ", "ids": [103]}
+{"case": "y003", "text": "tenant ne rent de diya", "ids": [118]}
+{"case": "y003", "text": " tenant ne rent de diya ", "ids": [118]}
+{"case": "y003", "text": " tenant ne rent de diya ", "ids": [118]}
+{"case": "y004", "text": "okay so the client invoices are sent finally", "ids": [205]}
+{"case": "y004", "text": " okay so the client invoices are sent finally ", "ids": [205]}
+{"case": "y004", "text": " okay so the client invoices are sent finally ", "ids": [205]}
+{"case": "y005", "text": "RO wala aake service kr gya", "ids": [315]}
+{"case": "y005", "text": " ro wala aake service kr gya ", "ids": [315]}
+{"case": "y005", "text": " ro wala aake service kr gya ", "ids": [315]}
+{"case": "y006", "text": "tiffin pack ho gya", "ids": [410]}
+{"case": "y006", "text": " tiffin pack ho gya ", "ids": [410]}
+{"case": "y006", "text": " tiffin pack ho gya ", "ids": [410]}
+{"case": "y007", "text": "doctor ki report collect kr li", "ids": [501]}
+{"case": "y007", "text": " doctor ki report collect kr li ", "ids": [501]}
+{"case": "y007", "text": " doctor ki report collect kr li ", "ids": [501]}
+{"case": "y008", "text": "gym fees paid", "ids": [230]}
+{"case": "y008", "text": " gym fees paid ", "ids": [230]}
+{"case": "y008", "text": " gym fees paid ", "ids": [230]}
+{"case": "y009", "text": "lic premium bhar diya", "ids": [302]}
+{"case": "y009", "text": " lic premium bhar diya ", "ids": [302]}
+{"case": "y009", "text": " lic premium bhar diya ", "ids": [302]}
+{"case": "y010", "text": "puja ho gyi achhe se", "ids": []}
+{"case": "y010", "text": " puja ho gyi achhe se ", "ids": []}
+{"case": "y010", "text": " puja ho gyi achhe se ", "ids": []}
+{"case": "y011", "text": "mom bp check 30 min baad yad dila dena", "ids": [140]}
+{"case": "y011", "text": " mom bp check 30 min baad yad dila dena ", "ids": [140]}
+{"case": "y011", "text": " mom bp check 30 min baad yad dila dena ", "ids": [140]}
+{"case": "y012", "text": "push the team meeting reminder to 4", "ids": [212]}
+{"case": "y012", "text": " push the team meeting reminder to 4 ", "ids": [212]}
+{"case": "y012", "text": " push the team meeting reminder to 4 ", "ids": [212]}
+{"case": "y013", "text": "netflix wala monday tak tal do", "ids": [322]}
+{"case": "y013", "text": " netflix wala monday tak tal do ", "ids": [322]}
+{"case": "y013", "text": " netflix wala monday tak tal do ", "ids": [322]}
+{"case": "y014", "text": "dhobi wala reminder dopahar ke baad dikhana", "ids": []}
+{"case": "y014", "text": " dhobi wala reminder dopahar ke baad dikhana ", "ids": []}
+{"case": "y014", "text": " dhobi wala reminder dopahar ke baad dikhana ", "ids": []}
+{"case": "y015", "text": "remind me about the battery check first thing tomorrow", "ids": [512]}
+{"case": "y015", "text": " remind me about the battery check first thing tomorrow ", "ids": [512]}
+{"case": "y015", "text": " remind me about the battery check first thing tomorrow ", "ids": [512]}
+{"case": "y016", "text": "broadband bill ko next week tak snooze kr do", "ids": []}
+{"case": "y016", "text": " broadband bill ko next week tak snooze kr do ", "ids": []}
+{"case": "y016", "text": " broadband bill ko next week tak snooze kr do ", "ids": []}
+{"case": "y017", "text": "snooze the q3 report thing till wednesday evening", "ids": [219]}
+{"case": "y017", "text": " snooze the q3 report thing till wednesday evening ", "ids": [219]}
+{"case": "y017", "text": " snooze the q3 report thing till wednesday evening ", "ids": [219]}
+{"case": "y018", "text": "tank cleaning parso tak aage kr do", "ids": []}
+{"case": "y018", "text": " tank cleaning parso tak aage kr do ", "ids": []}
+{"case": "y018", "text": " tank cleaning parso tak aage kr do ", "ids": []}
+{"case": "y019", "text": "PTM saturday nhi sunday ko h, time same", "ids": []}
+{"case": "y019", "text": " ptm saturday nhi sunday ko h", "ids": []}
+{"case": "y019", "text": "time same ", "ids": []}
+{"case": "y019", "text": " ptm saturday nhi sunday ko h , time same ", "ids": []}
+{"case": "y020", "text": "team meeting moved to 4:30", "ids": [212]}
+{"case": "y020", "text": " team meeting moved to 4:30 ", "ids": [212]}
+{"case": "y020", "text": " team meeting moved to 4:30 ", "ids": [212]}
+{"case": "y021", "text": "car insurance renewal ki date 10 march kr do", "ids": [301]}
+{"case": "y021", "text": " car insurance renewal ki date 10 march kr do ", "ids": [301]}
+{"case": "y021", "text": " car insurance renewal ki date 10 march kr do ", "ids": [301]}
+{"case": "y022", "text": "broadband bill is actually due on 12th", "ids": []}
+{"case": "y022", "text": " broadband bill is actually due on 12th ", "ids": []}
+{"case": "y022", "text": " broadband bill is actually due on 12th ", "ids": []}
+{"case": "y023", "text": "mom ka bp check subah subah 7 baje krna h", "ids": [507]}
+{"case": "y023", "text": " mom ka bp check subah subah 7 baje krna h ", "ids": [507]}
+{"case": "y023", "text": " mom ka bp check subah subah 7 baje krna h ", "ids": [507]}
+{"case": "y024", "text": "make the q3 report urgent", "ids": [219]}
+{"case": "y024", "text": " make the q3 report urgent ", "ids": [219]}
+{"case": "y024", "text": " make the q3 report urgent ", "ids": [219]}
+{"case": "y025", "text": "tank cleaning ko har mahine wala bna do", "ids": []}
+{"case": "y025", "text": " tank cleaning ko har mahine wala bna do ", "ids": []}
+{"case": "y025", "text": " tank cleaning ko har mahine wala bna do ", "ids": []}
+{"case": "y026", "text": "netflix renewal pe note add kro - use hdfc card", "ids": []}
+{"case": "y026", "text": " netflix renewal pe note add kro - use hdfc card ", "ids": []}
+{"case": "y026", "text": " netflix renewal pe note add kro - use hdfc card ", "ids": []}
+{"case": "y027", "text": "rename puja to satyanarayan puja", "ids": []}
+{"case": "y027", "text": " rename puja to satyanarayan puja ", "ids": []}
+{"case": "y027", "text": " rename puja to satyanarayan puja ", "ids": []}
+{"case": "y028", "text": "mom ke birthday wala delete kr do galti se bna tha", "ids": [141]}
+{"case": "y028", "text": " mom ke birthday wala delete kr do galti se bna tha ", "ids": [141]}
+{"case": "y028", "text": " mom ke birthday wala delete kr do galti se bna tha ", "ids": [141]}
+{"case": "y029", "text": "remove gym fees", "ids": [230]}
+{"case": "y029", "text": " remove gym fees ", "ids": [230]}
+{"case": "y029", "text": " remove gym fees ", "ids": [230]}
+{"case": "y030", "text": "netflix cancel kr diya, wo reminder hata do", "ids": []}
+{"case": "y030", "text": " netflix cancel kr diya", "ids": []}
+{"case": "y030", "text": "wo reminder hata do ", "ids": []}
+{"case": "y030", "text": " netflix cancel kr diya", "ids": []}
+{"case": "y030", "text": "wo reminder hata do ", "ids": []}
+{"case": "y031", "text": "tiffin ka reminder ab nhi chahiye", "ids": []}
+{"case": "y031", "text": " tiffin ka reminder ab nhi chahiye ", "ids": []}
+{"case": "y031", "text": " tiffin ka reminder ab nhi chahiye ", "ids": []}
+{"case": "y032", "text": "get rid of the car battery reminder", "ids": [512]}
+{"case": "y032", "text": " get rid of the car battery reminder ", "ids": [512]}
+{"case": "y032", "text": " get rid of the car battery reminder ", "ids": [512]}
+{"case": "y033", "text": "uh delete the one about collecting rent from the tenant", "ids": [118]}
+{"case": "y033", "text": " uh delete the one about collecting rent from the tenant ", "ids": [118]}
+{"case": "y033", "text": " uh delete the one about collecting rent from the tenant ", "ids": [118]}
+{"case": "y034", "text": "insurance bhar diya", "ids": [301]}
+{"case": "y034", "text": " insurance bhar diya ", "ids": [301]}
+{"case": "y034", "text": " insurance bhar diya ", "ids": [301]}
+{"case": "y035", "text": "rent done", "ids": [103, 118]}
+{"case": "y035", "text": " rent done ", "ids": [103, 118]}
+{"case": "y035", "text": " rent done ", "ids": [103, 118]}
+{"case": "y036", "text": "mom ka checkup ho gya", "ids": [140, 145]}
+{"case": "y036", "text": " mom ka checkup ho gya ", "ids": [140, 145]}
+{"case": "y036", "text": " mom ka checkup ho gya ", "ids": [140, 145]}
+{"case": "y037", "text": "bill wala kal pe daal do", "ids": []}
+{"case": "y037", "text": " bill wala kal pe daal do ", "ids": []}
+{"case": "y037", "text": " bill wala kal pe daal do ", "ids": []}
+{"case": "y038", "text": "isse kal pe shift kr do", "ids": []}
+{"case": "y038", "text": " isse kal pe shift kr do ", "ids": []}
+{"case": "y038", "text": " isse kal pe shift kr do ", "ids": []}
+{"case": "y039", "text": "snooze that", "ids": []}
+{"case": "y039", "text": " snooze that ", "ids": []}
+{"case": "y039", "text": " snooze that ", "ids": []}
+{"case": "y040", "text": "invoice bhej diya", "ids": []}
+{"case": "y040", "text": " invoice bhej diya ", "ids": []}
+{"case": "y040", "text": " invoice bhej diya ", "ids": []}
+{"case": "y041", "text": "wedding rsvp done", "ids": []}
+{"case": "y041", "text": " wedding rsvp done ", "ids": []}
+{"case": "y041", "text": " wedding rsvp done ", "ids": []}
+{"case": "y042", "text": "dentist wala cancel kro", "ids": []}
+{"case": "y042", "text": " dentist wala cancel kro ", "ids": []}
+{"case": "y042", "text": " dentist wala cancel kro ", "ids": []}
+{"case": "y043", "text": "mutual fund KYC ho gya", "ids": []}
+{"case": "y043", "text": " mutual fund kyc ho gya ", "ids": []}
+{"case": "y043", "text": " mutual fund kyc ho gya ", "ids": []}
+{"case": "y044", "text": "snooze the visa docs reminder", "ids": []}
+{"case": "y044", "text": " snooze the visa docs reminder ", "ids": []}
+{"case": "y044", "text": " snooze the visa docs reminder ", "ids": []}
+{"case": "y045", "text": "mark the gym fees done", "ids": []}
+{"case": "y045", "text": " mark the gym fees done ", "ids": []}
+{"case": "y045", "text": " mark the gym fees done ", "ids": []}
+{"case": "y046", "text": "rent bhar diya, aur mom bp check 8 baje kr do", "ids": [140]}
+{"case": "y046", "text": " rent bhar diya", "ids": [103, 118]}
+{"case": "y046", "text": "mom bp check 8 baje kr do ", "ids": [140]}
+{"case": "y046", "text": " rent bhar diya", "ids": [103, 118]}
+{"case": "y046", "text": "mom bp check 8 baje kr do ", "ids": [140]}
+{"case": "y047", "text": "invoices sent, team meeting done, and add call the CA tomorrow 11am", "ids": [212]}
+{"case": "y047", "text": " invoices sent", "ids": [205]}
+{"case": "y047", "text": "team meeting done", "ids": [212]}
+{"case": "y047", "text": "add call the ca tomorrow 11am ", "ids": []}
+{"case": "y047", "text": " invoices sent", "ids": [205]}
+{"case": "y047", "text": "team meeting done", "ids": [212]}
+{"case": "y047", "text": "add call the ca tomorrow 11am ", "ids": []}
+{"case": "y048", "text": "RO service kal nhi parso, aur netflix wala delete", "ids": [315]}
+{"case": "y048", "text": " ro service kal nhi parso", "ids": [315]}
+{"case": "y048", "text": "netflix wala delete ", "ids": [322]}
+{"case": "y048", "text": " ro service kal nhi parso", "ids": [315]}
+{"case": "y048", "text": "netflix wala delete ", "ids": [322]}
+{"case": "y049", "text": "tiffin done n dhobi ko kapde shaam ko dene h", "ids": []}
+{"case": "y049", "text": " tiffin done", "ids": [410]}
+{"case": "y049", "text": "dhobi ko kapde shaam ko dene h ", "ids": []}
+{"case": "y049", "text": " tiffin done , dhobi ko kapde shaam ko dene h ", "ids": []}
+{"case": "y050", "text": "christmas party 25 ko raat 8 baje, aur 31 ko new year dinner booking krna h", "ids": []}
+{"case": "y050", "text": " christmas party 25 ko raat 8 baje", "ids": []}
+{"case": "y050", "text": "31 ko new year dinner booking krna h ", "ids": []}
+{"case": "y050", "text": " christmas party 25 ko raat 8 baje , 31 ko new year dinner booking krna h ", "ids": []}
+{"case": "y051", "text": "new year resolution - gym every mon wed fri 7am aur roz raat 10 baje reading", "ids": []}
+{"case": "y051", "text": " new year resolution - gym every mon wed fri 7am", "ids": []}
+{"case": "y051", "text": "roz raat 10 baje reading ", "ids": []}
+{"case": "y051", "text": " new year resolution - gym every mon wed fri 7am , roz raat 10 baje reading ", "ids": []}
+{"case": "y052", "text": "visa appointment 14 july at 10am, docs ready by 10th", "ids": []}
+{"case": "y052", "text": " visa appointment 14 july at 10am", "ids": []}
+{"case": "y052", "text": "docs ready by 10th ", "ids": []}
+{"case": "y052", "text": " visa appointment 14 july at 10am , docs ready by 10th ", "ids": []}
+{"case": "y053", "text": "pay gym fees 5th april and also broadband renew on 8th", "ids": []}
+{"case": "y053", "text": " pay gym fees 5th april", "ids": []}
+{"case": "y053", "text": "broadband renew on 8th ", "ids": []}
+{"case": "y053", "text": " pay gym fees 5th april", "ids": []}
+{"case": "y053", "text": "broadband renew on 8th ", "ids": []}
+{"case": "y054", "text": "aaj kya h? aur q3 report wala kal tak snooze", "ids": [219]}
+{"case": "y054", "text": " aaj kya h?", "ids": []}
+{"case": "y054", "text": "q3 report wala kal tak snooze ", "ids": [219]}
+{"case": "y054", "text": " aaj kya h?", "ids": []}
+{"case": "y054", "text": "q3 report wala kal tak snooze ", "ids": [219]}
+{"case": "y055", "text": "report kal 5 baje pick krni h, puja wala delete kr do, aur mom bp check done", "ids": [507]}
+{"case": "y055", "text": " report kal 5 baje pick krni h", "ids": [501]}
+{"case": "y055", "text": "puja wala delete kr do", "ids": []}
+{"case": "y055", "text": "mom bp check done ", "ids": [507]}
+{"case": "y055", "text": " report kal 5 baje pick krni h", "ids": [501]}
+{"case": "y055", "text": "puja wala delete kr do", "ids": []}
+{"case": "y055", "text": "mom bp check done ", "ids": [507]}
+{"case": "y056", "text": "remnd me 2 call plumber mon morng n pay maid 7th", "ids": []}
+{"case": "y056", "text": " remnd me 2 call plumber mon morning", "ids": []}
+{"case": "y056", "text": "pay maid 7th ", "ids": []}
+{"case": "y056", "text": " remnd me 2 call plumber mon morning", "ids": []}
+{"case": "y056", "text": "pay maid 7th ", "ids": []}
+{"case": "y057", "text": "RSVP for priya's wedding by 20th and buy gift before 28th", "ids": []}
+{"case": "y057", "text": " rsvp for priya's wedding by 20th", "ids": []}
+{"case": "y057", "text": "buy gift before 28th ", "ids": []}
+{"case": "y057", "text": " rsvp for priya's wedding by 20th", "ids": []}
+{"case": "y057", "text": "buy gift before 28th ", "ids": []}
+{"case": "y058", "text": "PTM wala friday tak snooze, tank cleaning ho gyi", "ids": []}
+{"case": "y058", "text": " ptm wala friday tak snooze", "ids": [411]}
+{"case": "y058", "text": "tank cleaning ho gyi ", "ids": []}
+{"case": "y058", "text": " ptm wala friday tak snooze , tank cleaning ho gyi ", "ids": []}
+{"case": "y059", "text": "aaj ka kya plan h", "ids": []}
+{"case": "y059", "text": " aaj ka kya plan h ", "ids": []}
+{"case": "y059", "text": " aaj ka kya plan h ", "ids": []}
+{"case": "y060", "text": "kya kya pending reh gya", "ids": []}
+{"case": "y060", "text": " kya kya pending reh gya ", "ids": []}
+{"case": "y060", "text": " kya kya pending reh gya ", "ids": []}
+{"case": "y061", "text": "is mahine kitne bills h", "ids": []}
+{"case": "y061", "text": " is mahine kitne bills h ", "ids": []}
+{"case": "y061", "text": " is mahine kitne bills h ", "ids": []}
+{"case": "y062", "text": "what's on for next week", "ids": []}
+{"case": "y062", "text": " what's on for next week ", "ids": []}
+{"case": "y062", "text": " what's on for next week ", "ids": []}
+{"case": "y063", "text": "kal subah kya kya h", "ids": []}
+{"case": "y063", "text": " kal subah kya kya h ", "ids": []}
+{"case": "y063", "text": " kal subah kya kya h ", "ids": []}
+{"case": "y064", "text": "list everything", "ids": []}
+{"case": "y064", "text": " list everything ", "ids": []}
+{"case": "y064", "text": " list everything ", "ids": []}
+{"case": "y065", "text": "hahaha", "ids": []}
+{"case": "y065", "text": " hahaha ", "ids": []}
+{"case": "y065", "text": " hahaha ", "ids": []}
+{"case": "y066", "text": "can you order pizza", "ids": []}
+{"case": "y066", "text": " can you order pizza ", "ids": []}
+{"case": "y066", "text": " can you order pizza ", "ids": []}
+{"case": "y067", "text": "bhai ek gaana suna do", "ids": []}
+{"case": "y067", "text": " bhai ek gaana suna do ", "ids": []}
+{"case": "y067", "text": " bhai ek gaana suna do ", "ids": []}
+{"case": "y068", "text": "good morning", "ids": []}
+{"case": "y068", "text": " good morning ", "ids": []}
+{"case": "y068", "text": " good morning ", "ids": []}
+{"case": "y069", "text": "arre yaar ek kaam kr dena, kal dopahar ke baad doctor ki report leni h, bhul na jana", "ids": []}
+{"case": "y069", "text": " arre yaar ek kaam kr dena", "ids": []}
+{"case": "y069", "text": "kal dopahar ke baad doctor ki report leni h", "ids": []}
+{"case": "y069", "text": "bhul na jana ", "ids": []}
+{"case": "y069", "text": " arre yaar ek kaam kr dena , kal dopahar ke baad doctor ki report leni h", "ids": []}
+{"case": "y069", "text": "bhul na jana ", "ids": []}
+{"case": "y070", "text": "thanks wingman you're the best! btw remind me to recharge the dth on sunday", "ids": []}
+{"case": "y070", "text": " thanks wingman you're the best! btw remind me to recharge the dth on sunday ", "ids": []}
+{"case": "y070", "text": " thanks wingman you're the best! btw remind me to recharge the dth on sunday ", "ids": []}
+{"case": "y071", "text": "so um basically i need to like get the car battery checked sometime this weekend you know", "ids": []}
+{"case": "y071", "text": " so um basically i need to like get the car battery checked sometime this weekend you know ", "ids": []}
+{"case": "y071", "text": " so um basically i need to like get the car battery checked sometime this weekend you know ", "ids": []}
+{"case": "y072", "text": "sorry yaar late reply, wo mom ka bday 22 sept ko h har saal yad dila dena", "ids": []}
+{"case": "y072", "text": " sorry yaar late reply", "ids": []}
+{"case": "y072", "text": "wo mom ka bday 22 sept ko h har saal yad dila dena ", "ids": []}
+{"case": "y072", "text": " sorry yaar late reply", "ids": []}
+{"case": "y072", "text": "wo mom ka bday 22 sept ko h har saal yad dila dena ", "ids": []}
+{"case": "y073", "text": "late night call with the US client today, remind me", "ids": []}
+{"case": "y073", "text": " late night call with the us client today", "ids": []}
+{"case": "y073", "text": "remind me ", "ids": []}
+{"case": "y073", "text": " late night call with the us client today", "ids": []}
+{"case": "y073", "text": "remind me ", "ids": []}
+{"case": "y074", "text": "EOD send the deck to manager", "ids": []}
+{"case": "y074", "text": " eod send the deck to manager ", "ids": []}
+{"case": "y074", "text": " eod send the deck to manager ", "ids": []}
+{"case": "y075", "text": "first thing tomorrow call the bank", "ids": []}
+{"case": "y075", "text": " first thing tomorrow call the bank ", "ids": []}
+{"case": "y075", "text": " first thing tomorrow call the bank ", "ids": []}
+{"case": "y076", "text": "kal subah 6 baje puja ki taiyari krni h", "ids": []}
+{"case": "y076", "text": " kal subah 6 baje puja ki taiyari krni h ", "ids": []}
+{"case": "y076", "text": " kal subah 6 baje puja ki taiyari krni h ", "ids": []}
+{"case": "y077", "text": "kal subah-subah gaadi dhulwani h", "ids": []}
+{"case": "y077", "text": " kal subah-subah gaadi dhulwani h ", "ids": []}
+{"case": "y077", "text": " kal subah-subah gaadi dhulwani h ", "ids": []}
+{"case": "y078", "text": "team standup at 9", "ids": []}
+{"case": "y078", "text": " team standup at 9 ", "ids": []}
+{"case": "y078", "text": " team standup at 9 ", "ids": []}
+{"case": "y079", "text": "pick up kids at 3 tomorrow", "ids": []}
+{"case": "y079", "text": " pick up kids at 3 tomorrow ", "ids": []}
+{"case": "y079", "text": " pick up kids at 3 tomorrow ", "ids": []}
+{"case": "y080", "text": "call the electrician at 10 on saturday", "ids": []}
+{"case": "y080", "text": " call the electrician at 10 on saturday ", "ids": []}
+{"case": "y080", "text": " call the electrician at 10 on saturday ", "ids": []}
+{"case": "y081", "text": "bp medicine at 11", "ids": []}
+{"case": "y081", "text": " bp medicine at 11 ", "ids": []}
+{"case": "y081", "text": " bp medicine at 11 ", "ids": []}
+{"case": "y082", "text": "client invoice raise krna h EOD", "ids": []}
+{"case": "y082", "text": " client invoice raise krna h eod ", "ids": []}
+{"case": "y082", "text": " client invoice raise krna h eod ", "ids": []}
+{"case": "y083", "text": "do hafte baad mom ka bp check krwana h", "ids": []}
+{"case": "y083", "text": " do hafte baad mom ka bp check krwana h ", "ids": []}
+{"case": "y083", "text": " do hafte baad mom ka bp check krwana h ", "ids": []}
+{"case": "y084", "text": "renew netflix in 10 days", "ids": []}
+{"case": "y084", "text": " renew netflix in 10 days ", "ids": []}
+{"case": "y084", "text": " renew netflix in 10 days ", "ids": []}
+{"case": "y085", "text": "parso dopahar ke baad dhobi aayega", "ids": []}
+{"case": "y085", "text": " parso dopahar ke baad dhobi aayega ", "ids": []}
+{"case": "y085", "text": " parso dopahar ke baad dhobi aayega ", "ids": []}
+{"case": "y086", "text": "team offsite on the last friday of this month", "ids": []}
+{"case": "y086", "text": " team offsite on the last friday of this month ", "ids": []}
+{"case": "y086", "text": " team offsite on the last friday of this month ", "ids": []}
+{"case": "y087", "text": "agle hafte wednesday ko gym ki fees bharni h", "ids": []}
+{"case": "y087", "text": " agle hafte wednesday ko gym ki fees bharni h ", "ids": []}
+{"case": "y087", "text": " agle hafte wednesday ko gym ki fees bharni h ", "ids": []}
+{"case": "y088", "text": "3 din baad car battery check krwani h", "ids": []}
+{"case": "y088", "text": " 3 din baad car battery check krwani h ", "ids": []}
+{"case": "y088", "text": " 3 din baad car battery check krwani h ", "ids": []}
+{"case": "y089", "text": "tomorrow after lunch submit the visa docs", "ids": []}
+{"case": "y089", "text": " tomorrow after lunch submit the visa docs ", "ids": []}
+{"case": "y089", "text": " tomorrow after lunch submit the visa docs ", "ids": []}
+{"case": "y090", "text": "har shaniwar subah RO ka filter saaf krna", "ids": []}
+{"case": "y090", "text": " har shaniwar subah ro ka filter saaf krna ", "ids": []}
+{"case": "y090", "text": " har shaniwar subah ro ka filter saaf krna ", "ids": []}
+{"case": "y091", "text": "every weekday 10am standup", "ids": []}
+{"case": "y091", "text": " every weekday 10am standup ", "ids": []}
+{"case": "y091", "text": " every weekday 10am standup ", "ids": []}
+{"case": "y092", "text": "mon to sat subah 7 baje tiffin pack krna h", "ids": []}
+{"case": "y092", "text": " mon to sat subah 7 baje tiffin pack krna h ", "ids": []}
+{"case": "y092", "text": " mon to sat subah 7 baje tiffin pack krna h ", "ids": []}
+{"case": "y093", "text": "tues n thurs evening badminton", "ids": []}
+{"case": "y093", "text": " tuesday", "ids": []}
+{"case": "y093", "text": "thursday evening badminton ", "ids": []}
+{"case": "y093", "text": " tuesday , thursday evening badminton ", "ids": []}
+{"case": "y094", "text": "rent from tenant comes on 3rd every month", "ids": []}
+{"case": "y094", "text": " rent from tenant comes on 3rd every month ", "ids": []}
+{"case": "y094", "text": " rent from tenant comes on 3rd every month ", "ids": []}
+{"case": "y095", "text": "har mahine 31 ko salary check krni h", "ids": []}
+{"case": "y095", "text": " har mahine 31 ko salary check krni h ", "ids": []}
+{"case": "y095", "text": " har mahine 31 ko salary check krni h ", "ids": []}
+{"case": "y096", "text": "wedding anniversary 11 dec every year, remind me 3 days before", "ids": []}
+{"case": "y096", "text": " wedding anniversary 11 dec every year", "ids": []}
+{"case": "y096", "text": "remind me 3 days before ", "ids": []}
+{"case": "y096", "text": " wedding anniversary 11 dec every year", "ids": []}
+{"case": "y096", "text": "remind me 3 days before ", "ids": []}
+{"case": "y097", "text": "netflix renews every year on 2 march", "ids": []}
+{"case": "y097", "text": " netflix renews every year on 2 march ", "ids": []}
+{"case": "y097", "text": " netflix renews every year on 2 march ", "ids": []}
+{"case": "y098", "text": "mom ka bp roz subah 8 baje check krna h", "ids": []}
+{"case": "y098", "text": " mom ka bp roz subah 8 baje check krna h ", "ids": []}
+{"case": "y098", "text": " mom ka bp roz subah 8 baje check krna h ", "ids": []}
+{"case": "y099", "text": "bread kal tak hi chalega", "ids": []}
+{"case": "y099", "text": " bread kal tak hi chalega ", "ids": []}
+{"case": "y099", "text": " bread kal tak hi chalega ", "ids": []}
+{"case": "y100", "text": "curd expires day after", "ids": []}
+{"case": "y100", "text": " curd expires day after ", "ids": []}
+{"case": "y100", "text": " curd expires day after ", "ids": []}
+{"case": "y101", "text": "RO filter cartridge expires 15th march", "ids": []}
+{"case": "y101", "text": " ro filter cartridge expires 15th march ", "ids": []}
+{"case": "y101", "text": " ro filter cartridge expires 15th march ", "ids": []}
+{"case": "y102", "text": "car battery ki warranty 30 june 2028 ko khatam", "ids": []}
+{"case": "y102", "text": " car battery ki warranty 30 june 2028 ko khatam ", "ids": []}
+{"case": "y102", "text": " car battery ki warranty 30 june 2028 ko khatam ", "ids": []}
+{"case": "y103", "text": "broadband 799 due 12th", "ids": []}
+{"case": "y103", "text": " broadband 799 due 12th ", "ids": []}
+{"case": "y103", "text": " broadband 799 due 12th ", "ids": []}
+{"case": "y104", "text": "gym ki fees 2500 agle mahine 1 ko", "ids": []}
+{"case": "y104", "text": " gym ki fees 2500 agle mahine 1 ko ", "ids": []}
+{"case": "y104", "text": " gym ki fees 2500 agle mahine 1 ko ", "ids": []}
+{"case": "y105", "text": "LIC premium 12,400 due 28 feb", "ids": []}
+{"case": "y105", "text": " lic premium 12", "ids": []}
+{"case": "y105", "text": "400 due 28 feb ", "ids": []}
+{"case": "y105", "text": " lic premium 12 , 400 due 28 feb ", "ids": []}
+{"case": "y106", "text": "pay water tank cleaning guy 600 on sunday", "ids": []}
+{"case": "y106", "text": " pay water tank cleaning guy 600 on sunday ", "ids": []}
+{"case": "y106", "text": " pay water tank cleaning guy 600 on sunday ", "ids": []}
+{"case": "y107", "text": "mutual fund kyc update krna h is month end tak", "ids": []}
+{"case": "y107", "text": " mutual fund kyc update krna h is month end tak ", "ids": []}
+{"case": "y107", "text": " mutual fund kyc update krna h is month end tak ", "ids": []}
+{"case": "y108", "text": "visa documents - bank statements, ITR, photos - collect by next thursday", "ids": []}
+{"case": "y108", "text": " visa documents - bank statements", "ids": []}
+{"case": "y108", "text": "itr", "ids": []}
+{"case": "y108", "text": "photos - collect by next thursday ", "ids": []}
+{"case": "y108", "text": " visa documents - bank statements , itr", "ids": []}
+{"case": "y108", "text": "photos - collect by next thursday ", "ids": []}
+{"case": "y109", "text": "pan aadhaar link krna h 31 march se pehle", "ids": []}
+{"case": "y109", "text": " pan aadhaar link krna h 31 march se pehle ", "ids": []}
+{"case": "y109", "text": " pan aadhaar link krna h 31 march se pehle ", "ids": []}
+{"case": "y110", "text": "DL renewal ke docs scan krne h kal raat", "ids": []}
+{"case": "y110", "text": " dl renewal ke docs scan krne h kal raat ", "ids": []}
+{"case": "y110", "text": " dl renewal ke docs scan krne h kal raat ", "ids": []}

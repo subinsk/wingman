@@ -98,3 +98,24 @@ fun Task.undoCompletion(before: Task, after: Task, now: Instant): Task? {
 /** A finished task back to open. Its completion history stays. */
 fun Task.reopened(now: Instant): Task =
     copy(status = TaskStatus.ACTIVE, snoozedUntil = null, updatedAt = now.toEpochMilli())
+
+/**
+ * Undoing an edit, a snooze or a reopen: [this] (the stored row) goes back to [before], but only if nothing has
+ * touched it since the change being undone saved [after]. The id, creation time and reminder bookkeeping stay
+ * the stored row's. Null means leave the task alone (a later change wins).
+ */
+fun Task.revertTo(before: Task, after: Task, now: Instant): Task? {
+    if (id != before.id || updatedAt != after.updatedAt) return null
+    return before.copy(
+        id = id,
+        createdAt = createdAt,
+        lastRemindedAt = lastRemindedAt,
+        updatedAt = now.toEpochMilli(),
+    )
+}
+
+/**
+ * Whether a task added a moment ago can be taken back by Undo: nothing has changed it since it was saved
+ * (reminders being shown don't count; they don't touch `updatedAt`).
+ */
+fun Task.untouchedSinceAdded(): Boolean = updatedAt == createdAt && status != TaskStatus.DONE

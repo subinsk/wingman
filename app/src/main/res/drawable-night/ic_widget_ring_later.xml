@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget tap-to-complete ring (Widget.html): 20dp, 2dp stroke. Night colours (Palette.Dark) are baked in; RemoteViews tint is avoided. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M10,1A9,9 0,1 1,10 19A9,9 0,1 1,10 1Z"
+        android:strokeWidth="2"
+        android:strokeColor="#FF7A6FB5"
+        android:fillColor="#00000000" />
+</vector>

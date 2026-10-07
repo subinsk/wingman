@@ -1,8 +1,5 @@
 package com.wingman.app.ui.tasks
 
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -10,11 +7,10 @@ import com.wingman.app.data.CompletionUndo
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.formatDay
-import kotlinx.coroutines.coroutineScope
+import com.wingman.app.ui.components.LocalAppMessages
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -76,28 +72,16 @@ class InFlight<K> {
     }
 }
 
-/** Shows "Consider it handled." with Undo for each event; a new completion replaces the previous snackbar. */
+/**
+ * Shows "Consider it handled." with Undo for each event on the activity's snackbar; a new completion replaces
+ * the previous snackbar. [onUndo] runs in the app-level scope, so Undo still works after leaving the screen.
+ */
 @Composable
-fun CompletionSnackbarEffect(
-    events: Flow<CompletedEvent>,
-    hostState: SnackbarHostState,
-    onUndo: (CompletionUndo) -> Unit,
-) {
+fun CompletionSnackbarEffect(events: Flow<CompletedEvent>, onUndo: suspend (CompletionUndo) -> Unit) {
+    val app = LocalAppMessages.current
     val currentOnUndo = rememberUpdatedState(onUndo)
-    LaunchedEffect(events, hostState) {
-        coroutineScope {
-            events.collect { event ->
-                hostState.currentSnackbarData?.dismiss()
-                launch {
-                    val result = hostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) currentOnUndo.value(event.undo)
-                }
-            }
-        }
+    LaunchedEffect(events, app) {
+        events.collect { event -> app.showUndo(event.message) { currentOnUndo.value(event.undo) } }
     }
 }
 

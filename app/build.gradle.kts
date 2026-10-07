@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -20,8 +22,29 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing: the keystore and its passwords live outside the repo. Point the Gradle property
+    // `wingmanKeystoreProps` (e.g. in GRADLE_USER_HOME/gradle.properties) at a properties file with
+    // storeFile / storePassword / keyAlias / keyPassword. Without it, release builds use the debug key.
+    val keystoreProps = providers.gradleProperty("wingmanKeystoreProps").orNull
+        ?.let { file(it) }
+        ?.takeIf { it.isFile }
+        ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+
+    signingConfigs {
+        if (keystoreProps != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // R8 stays off: LiteRT-LM looks up Kotlin classes from native code and ships no keep rules.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -47,6 +70,8 @@ room {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    // Splash screen (M5): installSplashScreen() to hold it until Home has data, and its exit animation.
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -58,6 +83,8 @@ dependencies {
 
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // ProcessLifecycleOwner (M4): keep the model warm in the foreground, release it 2 minutes after.
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.hilt.android)
@@ -71,6 +98,9 @@ dependencies {
 
     // Home screen widget (M3). Its POM asks for work-runtime 2.7.1; the 2.12.0 above wins.
     implementation(libs.androidx.glance.appwidget)
+
+    // On-device Gemma 4 E2B (M4). Google Maven only; ships arm64-v8a and x86_64 natives (16 KB aligned).
+    implementation(libs.litertlm.android)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

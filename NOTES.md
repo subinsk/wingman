@@ -13,6 +13,9 @@ Decisions made while building, and things to do by hand on the phone.
 - **M3 (widget)** — done: Glance widget with the top 5 by priority, tap-to-complete rings, tap a title to open
   the task, "+" to Chat with the input focused, refresh on every write, app start, time/zone changes, midnight
   and when a task turns overdue.
+- **M4b (Android AI)** — done: LiteRT-LM engine (GPU→CPU fallback, warm in the foreground, released 2 minutes
+  after), model import with checksum (E2B or E4B, switchable), chat with confirmation cards for every action, query
+  answers in code, clarify, fallback to the form, action log, Home input and chips, Debug AI tools and test sentences.
 
 ## Decisions
 
@@ -335,6 +338,253 @@ Decisions made while building, and things to do by hand on the phone.
 - **Dependency:** `androidx.glance:glance-appwidget` 1.2.0 only. `glance-material3` isn't needed while the
   colors are fixed; M5's dark theme can use `androidx.glance.color.ColorProvider(day, night)` (in Glance core)
   or add it then.
+
+## M4 pipeline (pure Kotlin AI parsing, `ai/pipeline`)
+
+A faithful port of the laptop pipeline in `D:\wingman-dev\ai\` (no Android imports). The app ships **v4**;
+v2 is kept so its parity tests keep guarding the shared parts.
+
+| Version | Pipeline hash (`pipeline_hash.py`) | What |
+|---|---|---|
+| v2 | `adfa778923dc80cd` | prompt v2 (`prompt.md` sha256 `1c3bc6fb…`), `prepass_v2.py` guards + fill, harness normalize/validate |
+| **v4** (shipped) | `0d74e0b3e68b23ca` | same prompt; `prepass.py` v4 (rules R1–R9, G1–G10) and harness normalize N1–N4 |
+
+- **Flow:** `buildPrompt` (static v2 system prompt + user turn: clock, today plus 7 days calendar, month end,
+  `id | title | due` tasks) → model → `Normalizer` (fences, Python-compatible `raw_decode`, bracket repair,
+  wrap, null-drop in `changes`, numeric-string ids, canonical recurrence, v4: N1–N4) → `ActionValidator`
+  (per-type schema with jsonschema's messages, real dates, `Recurrence.parse`, ids exist, update changes
+  something) → `PostChecks` → `PipelineResult`. Post-check errors (G9, a missed request) are `Invalid`, so the
+  orchestrator retries with them, as the harness does live.
+- **Swappable units:** `PostChecks(perAction, perList)` chains. v4: `TaskReferenceResolution` (G1),
+  `UpdateEvidence` (G10), `QueryCue` (G2), `PostponeToSnooze` (G8), `CreateCues` (G3–G5), then `FillFromCode`
+  (G6/G7) and `MissedRequestCheck` (G9), on top of `v4/Resolver` (R1–R7), `v4/TaskMatcher` (R8) and
+  `v4/Requests` (R9). v2: `TaskReferenceCheck`, `CreateTaskFixes`, `HintFill`, with `Hints`. A version is a
+  `PipelineConfig` (normalize rules + post-checks + hints); `DefaultParsePipeline()` (Hilt) uses
+  `PipelineConfig.V4`.
+- **`DefaultAiParser`:** prompt → generate → interpret; one retry with the errors; `Fallback` after the retry,
+  on an engine exception, or when one `generate` takes longer than its timeout (`withTimeout`, default
+  45 s, or the constructor argument). Caller cancellation is rethrown.
+- `ActionJson` turns actions back into the schema's JSON (action log, debug). `Resolver.hints()` gives the
+  one-line summary of what code resolved. `DefaultParsePipeline.warnings()` lists past-due and past-snooze
+  warnings for the confirmation card.
+
+**Parity** (`ParityTest`; recorded model outputs replayed through the Kotlin code, scored by a port of the
+harness scorer). Every case's outcome matches the Python's:
+
+| Run | Cases | Kotlin = Python pass | pass / clarify / invalid / wrong | Hinglish |
+|---|---|---|---|---|
+| v2 testset (final run, live replay) | 69 | 88.4% | 61 / 2 / 3 / 3 | 83.3% |
+| v2 blind (live replay) | 110 | 70.0% | 77 / 2 / 4 / 27 | 66.7% |
+| v4 testset (re-score) | 69 | 95.7% | 66 / 2 / 1 / 0 | 94.4% |
+| v4 blind, now the dev set (re-score) | 110 | 97.3% | 107 / 1 / 1 / 1 | 97.6% |
+| **v4 blindset2 (live replay, the judge)** | 110 | **68.2%** | 75 / 9 / 3 / 23 (2 wrong on existing tasks: y013, y034) | 59.3% |
+
+Live replays also check that the model is called exactly as often as in the Python run, and that the retry
+carries the same error text. The re-scored v4 runs feed the last recorded attempt to `interpret`, like
+`run_testset.py --rescore`. Step-by-step golden tests (`GoldenTest`, `GoldenV4Test`) compare hints/resolver
+output, normalized text, tokens, request parts and segments, candidates, normalize/validate/guard results on
+every recorded attempt, and about 190 synthetic phrases on 8 clocks and 90 synthetic replies, all against the
+frozen Python: no differences apart from the deviations below. The generators are in
+`src/test/resources/ai/generator/` (put the frozen Python files in `v2/` or `v4/` next to them and run them
+with `D:\wingman-dev\ai\venv`). For a new version (v5), freeze it, copy the files in, regenerate, add a
+`PipelineConfig`, and make the parity tests pass.
+
+**Deliberate deviations from the Python**
+- **Retry prompt:** the harness retried in the same conversation (second user turn). `Prompt` holds one user
+  turn, so `retryPrompt` quotes the first turn, the previous reply and the harness's retry message
+  ("That output was rejected: … Reply with the corrected JSON object only.") in one user turn. True
+  multi-turn would need a contract change (e.g. a history field on `Prompt`).
+- **Task due in the context block:** a timed task renders as `2026-10-14 19:00` (as `prompt.md` documents);
+  the harness pasted the case file's `2026-10-14T19:00`. All-day tasks are identical. The timezone is the
+  context's zone (the harness always wrote Asia/Kolkata).
+- **No crash where the Python raises:** v2 `hints` on "the 0th", "15/13/2027" or a huge "in N days"; v4 on
+  "0 jan" (skipped) and "after N days" (the Python reads the number from the wrong regex group and raises a
+  TypeError; Kotlin reads it as intended).
+- **Never fill an invalid value:** a code-resolved time with minutes over 59 (v2) and a repeat rule that
+  `Recurrence.parse` rejects (v2 `MONTHLY:0` or `YEARLY:02-31`, v4 `YEARLY:02-31`) are not filled in.
+- **Regex character classes are ASCII** (`\d`, `\w`, `\b`, `\s`); Python's are Unicode. They are the same for
+  Latin-script input. Android's ICU regex engine may treat `\b`/`\w` as Unicode; that only matters for
+  non-Latin input.
+- Message wording only: jsonschema's "Additional properties…" lists the extras sorted; a guard note shows an
+  id as `15`, where the Python showed the model's `15.0`.
+- The brief said "the 14-day calendar"; the frozen v2 prompt uses today plus the next 7 days (14 days was v1).
+
+**For the Android side** (from the README): greedy sampler `topK = 1, topP = 1.0, temperature = 0, seed = 1`;
+thinking off (`enable_thinking = false`); `maxOutputToken = 256`; free-form JSON (not constrained); one fresh
+conversation per message with the system prompt prefilled; cap the task list at about 40, nearest due first;
+show the confirmation card for every action.
+
+## M4b decisions (Android side of AI parsing)
+
+- **Dependencies** (approved): `com.google.ai.edge.litertlm:litertlm-android` 0.18.0 (Google Maven; ships arm64-v8a
+  and x86_64 natives, 16 KB aligned, so no packaging changes) and `androidx.lifecycle:lifecycle-process` 2.11.0
+  (ProcessLifecycleOwner). The manifest declares `libOpenCL.so` and `libvndksupport.so` as optional
+  `<uses-native-library>` for the GPU backend. INTERNET stays removed. Release builds still aren't minified; if that
+  changes, LiteRT-LM needs keep rules (its JNI looks classes up by name, see the research notes).
+- **Wiring** (`ai/AiModule.kt`): `ParsePipeline` → M4a's `DefaultParsePipeline`, `LlmEngine` → `LiteRtEngine`,
+  `@ModelParser AiParser` → M4a's `DefaultAiParser` (its per-call timeout set to 5 minutes, above ModelManager's own
+  per-backend limits plus a GPU→CPU fallback and model loads), and the unqualified `AiParser` (Chat) → `ChatAiParser`, which is the
+  model, or `FakeAiParser` when Debug → "Use fake AI" is on (debug builds only; a keyword parser for UI checks).
+- **ModelManager** (`ai/ModelManager.kt`, singleton) owns the one LiteRT-LM `Engine`:
+  - Every native call (initialize, createConversation, sendMessage, close) runs on one dedicated thread; a mutex
+    keeps load, generate and unload from interleaving. A load can't be cancelled half-way (it would orphan an
+    engine), so leaving the screen during a load waits for it to finish.
+  - Lazy: loads the **active** model on the first message (or Debug → Load now). `EngineConfig(maxNumTokens = 4096,
+    cacheDir = cacheDir/litertlm/<model id>)`. GPU first, then CPU when the GPU engine won't start, or when a GPU
+    reply throws or takes longer than the GPU limit (that reply is retried on the CPU, and the run stays on CPU).
+    Switching the active model in Settings unloads; the next message loads the new one.
+  - The engine's caches are big: about 0.8 GB of GPU weight/program cache plus 0.8 GB of XNNPACK (CPU) cache for E2B,
+    in the app's cache dir (Android may clear it; it's rebuilt on the next load, slowly).
+  - **GPU crash guard (per model):** native GPU work (init, the prewarm, the first reply) runs with that model's
+    trial pid committed to prefs (on the model thread). At the next start the GPU is switched off for that model
+    only if Android's `getHistoricalProcessExitReasons` says that pid ended in `REASON_CRASH_NATIVE` or
+    `REASON_CRASH`; a memory kill, a swipe from Recents, a reinstall or a reboot doesn't count. Debug shows "GPU off
+    after a crash: Gemma 4 E2B" and **Reset GPU** gives it another try.
+  - **When the GPU falls back to the CPU:** a GPU reply that times out, or a native LiteRT-LM error that isn't about
+    the input (`isGpuBackendFailure`; a message too long for the context fails on any backend and doesn't count).
+  - **Input cap:** 500 characters in the input bar (longer text is cut off), the same check in `ChatController.send`
+    ("That's a lot for one message…", nothing sent), and the parser refuses more than 1,500 (a clarify follow-up
+    carries the earlier message and the question). The prompt is about 2,200 of the 4,096 tokens.
+  - **Cancel vs close:** `cancelProcess()` and `close()` on a conversation go through one lock (`GuardedCall`), so a
+    cancel can't reach freed native memory; a call cancelled before it starts never calls `sendMessage`.
+  - **Stuck native code:** after a timeout's `cancelProcess()`, native code gets 20 s to return, and closing the
+    engine gets 30 s. If either doesn't finish, the engine is abandoned (`EngineState.Stuck`; no more loads until the
+    app restarts) instead of blocking every later call; Debug shows "Stuck: restart the app" and Chat says
+    "the AI got stuck. Restart Wingman to use it again".
+  - **Background:** going to the background cancels a reply in progress (`cancelProcess()`); the parser's retry then
+    can't run either (every call refuses in the background). Chat says "I stopped when you left the app. Send it
+    again when you're back, or use the form." without popping the form up, and logs `stopped:background`.
+  - **Off the main thread:** `load`/`generate` run on IO (file and prefs checks), the model's parser runs on
+    `Dispatchers.Default` (`OffMainParser`: prompt building, fuzzy matching), the importer deletes a leftover part
+    file in its own scope.
+  - One fresh conversation per call: system prompt from the `Prompt`, `SamplerConfig(topK = 1, topP = 1.0,
+    temperature = 0.0, seed = 1)`, `extraContext = {enable_thinking: false}`, `maxOutputToken = 256`, no
+    constrained decoding. After each reply (and after a load) the next conversation is created ahead of time with
+    `prefillPrefaceOnInit = true`, so the static system prompt is already prefilled for the next message.
+  - Timeouts per call: GPU 45 s, CPU 120 s. Cancelling the caller (or the timeout) calls `cancelProcess()` on the
+    live conversation; the blocking `sendMessage` then returns and the conversation is closed on the llm thread.
+  - Foreground only: `generate`/`load` refuse unless ProcessLifecycleOwner is at least STARTED. Released 2 minutes
+    after the app goes to the background (cancelled if it comes back). Nothing in receivers or workers touches it.
+  - Exposes `EngineState` (NotLoaded / Loading(backend) / Ready(backend) / Failed(reason)) and `EngineStats`: load
+    time, first and last reply latency per backend, process PSS (`Debug.MemoryInfo`, read off the main thread), the
+    last raw output, LiteRT-LM's token speeds (experimental benchmark API, debug display only) and why the GPU isn't
+    in use.
+- **Raw outputs for the log** travel in a `RawOutputCapture` coroutine-context element: Chat (and the Debug test run)
+  put one around `AiParser.parse`; `LiteRtEngine` adds each reply and each engine error to it. No contract change,
+  and parses running side by side don't mix.
+- **Two models** (user decision, E2B scored about 68–70% on blind sets, so E4B is being evaluated): `ModelFiles.KNOWN`
+  = Gemma 4 **E2B** (`gemma-4-E2B-it.litertlm`, 2,588,147,712 bytes, sha256 `181938…a63c`) and **E4B**
+  (`gemma-4-E4B-it.litertlm`, 3,659,530,240 bytes, sha256 `0b2a89…52e0`). Each lives under its release file name in
+  `files/models/`. The **active** model is the one picked in Settings (prefs `ai-models`), else the first one present.
+  `ModelFiles.modelFile` / `isImported()` / `MODEL_FILE_NAME` / `EXPECTED_SIZE` / `EXPECTED_SHA256` keep their old
+  meaning (the active model; E2B's constants). The prompt and pipeline are the same for both.
+- **Model import** (`ai/ModelImporter.kt`, singleton with its own scope, so it survives rotation and leaving
+  Settings): `ACTION_OPEN_DOCUMENT` (any MIME type: `.litertlm` has none) → free-space check (file size + 200 MB) →
+  copy to `files/models/import.litertlm.part` with SHA-256 computed on the way and progress every 16 MB → `fsync` →
+  size and hash identify E2B or E4B → unload the engine → atomic rename onto that model's file → clear its engine
+  cache → it becomes the active model. A file that matches neither shows a red warning with **Use anyway** /
+  **Discard**; "Use anyway" files it as the model its name suggests ("…E4B…", else E2B). Cancel deletes the part
+  file. A part file left by a killed process is deleted the next time the importer starts. Every file operation
+  (copy, install, discard, remove, switch) runs one at a time: the screen shows "Installing Gemma 4 E2B…" from the
+  tap on, a second tap is ignored, and a failure becomes a message (the scope also has an exception handler), never a
+  crash. Installing, removing and switching hold the engine unloaded for the whole file change
+  (`ModelManager.withUnloaded`), so a message sent meanwhile can't reload the old file. Settings lists both
+  models ("In use · 2.4 GB" / "On the phone · 3.4 GB" / "Not imported", the file name and whether its checksum
+  matched), with **Use this one** and **Remove** (confirmed). The copy runs in-process: if Android kills the app in
+  the background mid-copy, it has to be redone.
+- **Chat** (`ui/chat/ChatController.kt`, plain Kotlin, held by `ChatViewModel` so the conversation survives rotation;
+  not persisted across process death, the action log keeps the record):
+  - Send → `ParseContext(now in the device zone, open tasks as TaskRef)`, the 40 most pressing by `Priority.sort`
+    → typing dots → `AiParser.parse`. One message at a time (the send button waits).
+  - **Create:** "Consider it handled. Here's what I'll save, tap anything to change it." then the Chat.html card:
+    title, Repeats (if any), Next due / Due (+ time), Remind me ("1 day before, 9 AM" for all-day, "At due time"),
+    Category, plus Type and Importance only when not the default, and Notes. A past due date is red with
+    "(already passed)" and can still be saved. **Save task** / **Edit** / **Cancel**; tapping a row is Edit.
+  - **Edit** opens the M1 form with every field filled: `TaskEditRoute(prefill = TaskForm.encode(), sourceText,
+    aiCard)`. The form's own logic is unchanged; a task saved from it is still `source = AI` with the sentence. When
+    it's saved, the form tells the Chat entry (its SavedStateHandle) and the card shows "Saved from the form."
+  - **Complete / snooze / update / delete:** "Here's what I'll do. Just say the word." then one card each:
+    "Mark “Pay rent” done?" (with "This one's 2 days late; I'll line up the next."), "Snooze “Electricity bill” until
+    Fri 9 AM?", "Move “Water bill” to 20 Oct?" (other changes: "Update “X”?" with a row per change), "Delete
+    “Curd expires”? This can't be undone." (red button). A time in the past is flagged red.
+  - **Always confirm** (user decision, overrides the spec's "may save directly"): nothing the AI proposes is written
+    until its card is tapped, a clearly named completion included. A confirmed completion goes through
+    `TaskCompleter` (in-flight guard + `updatedAt` check) and shows the Undo snackbar ("Consider it handled. Next one
+    Sat 5 Dec." / Undo); Undo puts the task back and the card says "Undone. It's back on your list."
+  - **Edit locks the card** ("Open in the form…") until the form is saved, or Chat is back without a save (then it's
+    usable again), so Save can't also run and create a duplicate.
+  - **Failures:** a save that throws keeps the card's buttons ("That didn't save (…). Try again."); other failures
+    explain themselves. Each is logged as `failed:<action> (<reason>)`.
+  - **Save-time re-check:** the target task is re-read; if it's gone, finished or its `updatedAt` moved since the
+    message was parsed, nothing changes and the card says so ("“X” changed since you asked, so I left it.").
+  - **Query** is answered in code (`QueryAnswers`): today, tomorrow, this week (today to Sunday), next week (Mon to
+    Sun), this month, overdue, all, by each task's effective due (a snooze counts), with `DueLabel` text, at most 10
+    rows; narrower answers end with "Also overdue: …" so late things don't hide.
+  - **Clarify:** Wingman asks the question; the next message goes to the parser with the context in front:
+    "<message that raised it> - <reply> (you asked: <question>)". On the emulator, "the rent one" with only the
+    question attached came back as a query; "bill paid - the rent one" was understood. A task saved from such a
+    follow-up keeps "bill paid - the rent one" as its sentence.
+  - **Multi-action:** one card per action, in order.
+  - **Fallback:** "I couldn't quite get that. Here's the form with what you said." and the form opens with the
+    raw sentence as the title ("Open the form" pill to get back to it). If the model never answered (didn't load,
+    timed out), the bubble says what went wrong in plain words first.
+- **Action log** (`data/ActionLogRepository.kt`, no schema change; one new DAO update query): every parse writes a
+  row: `inputText` (what the parser saw, with a clarify question attached), `modelOutputJson` =
+  `{"outputs": [raw, raw retry], "errors": [...], "notes": [guard notes]}`, `parsedOk`, and `finalAction`, one entry
+  per action joined with "; " and updated as the user answers: `pending:create_task`, `saved:create_task#12`,
+  `undone:complete_task#12`, `cancelled:delete_task#4`, `editing:create_task`,
+  `saved-in-form:create_task`, `stale:update_task#15`, `missing:…`, `answered:query`, `clarify`, `fallback`,
+  `abandoned` (Chat closed mid-parse), `stopped:background`, `failed:snooze_task#15 (time passed)`. The log keeps the
+  last 1,000 rows and nothing older than 180 days (pruned on each write).
+  Question chips don't call the model and aren't logged.
+- **Home:** with the model (or the fake) the bottom bar is a real field; Send opens Chat with the sentence, which is
+  sent once (a SavedStateHandle flag stops a resend after process death). Chips: **What's due this week?** (answered
+  in code, so it works without the model), **Add a bill** (the form with Bill/Bills/3-day lead), **Add a task**.
+  "When did I last pay electricity?" stays hidden: the query filters can't answer from completions (v3 memory search).
+- **Debug → AI:** the active model (name, size, path) and the one the engine has, model state, GPU note, load · first · last reply per backend, PSS, last token speeds, last raw
+  output; **Load now** / **Unload** / **Force CPU** / **Use fake AI** (debug builds); **Test sentences** runs
+  `assets/ai/smoke.jsonl` (15 cases copied from `wingman-dev/ai/testset.jsonl`: c02 c06 r03 r07 e01 b02 k01 k02 s01
+  u01 x01 q01 a01 m01 t01, each with its own clock in Asia/Kolkata and task list) through the real model, scored by a
+  simplified scorer (`ui/debug/SmokeTest.kt`: action count and types, then kind/category/due/time/recurrence,
+  taskId, until, the changed fields with no extras, the filter; `$any` and alternatives honoured; asking or falling
+  back where an action was expected is "safe"), with pass/safe/WRONG per sentence, the pass %, wrong count and
+  average latency. The last 20 action-log rows are listed underneath.
+
+- **Checked on the emulator** (API 37, x86_64, AVD RAM raised from 2 GB to 6 GB in `config.ini`; it's still 6 GB):
+  - Import: a 1.2 GB dummy file → progress bar, then the mismatch warning (kept across rotation), **Discard**;
+    **Cancel** mid-copy deleted the part file. The real E2B went in by the dev shortcut (below), shown as "not checked".
+  - Two models: a dummy `gemma-4-E4B-it.litertlm` showed as "On the phone", **Use this one** switched, **Remove**
+    (confirmed) fell back to E2B.
+  - **GPU on the emulator works, slowly**: LiteRT picked WebGPU over gfxstream Vulkan (host Intel Arc), no OpenCL.
+    First load 366–378 s (kernel compile; 113 s with a warm cache), but every GPU reply hit the 45 s limit → the
+    GPU→CPU fallback kicked in as designed (closing the busy GPU engine took about 1.5 minutes), CPU load 3–8 s.
+  - **CPU (real model, E2B):** a warm reply (system prompt prefilled ahead) took 5–6 s in Chat; the 15 test
+    sentences averaged about 14 s each (two calls when a retry was needed). **14/15 passed, 0 wrong**; t01 ("paid the
+    rent, and add buy groceries tomorrow") fell back to the form after the retry. PSS with the CPU engine loaded:
+    **2,342 MB** (95–99 MB without).
+  - Chat with the real model: "recharge my phone on the 20th every month" → the create card (Every month on the
+    20th, Tue 20 Oct, 3 days before, 9 AM, Bills, Bill); Edit → the prefilled form → saved → "Saved from the form.";
+    "remind me about the electricity bill on friday" → "Snooze “Electricity bill” until tomorrow 9 AM?" (it was
+    Thursday); "bijli ka bill bhar diya" → "Mark “Electricity bill” done?"; "bill paid" → clarify; a model timeout →
+    "Something went wrong on my side: the model took too long … Here's the form with what you said." and the form.
+  - Test data touched by these checks was put back by hand (Electricity bill reopened, Pay rent's due moved back to
+    5 Nov); the two extra completion rows they left stay in those tasks' history.
+  - No crashes in logcat.
+
+## On the phone (M4 check)
+
+- **Import:** download `gemma-4-E2B-it.litertlm` (or E4B) to the phone, Settings → **Import a model** → pick it.
+  It takes a minute or two; "checksum matches the release" should show. Delete the copy in Downloads afterwards.
+- **Dev shortcut** (no file picker, debug build only, so `run-as` works):
+  ```
+  adb push gemma-4-E2B-it.litertlm /data/local/tmp/
+  adb shell "run-as com.wingman.app sh -c 'mkdir -p files/models && cp /data/local/tmp/gemma-4-E2B-it.litertlm files/models/'"
+  adb shell rm /data/local/tmp/gemma-4-E2B-it.litertlm
+  ```
+  (Same for `gemma-4-E4B-it.litertlm`.) A model copied this way shows as "not checked".
+- Settings → Debug → **Load now**, then **Run test sentences**: note the backend, load time, first and last reply on
+  GPU and CPU, memory and the pass %. Try **Force CPU** on and off to get both backends' numbers.
+- Chat: try a bill, a recurring task, "paid the rent", "remind me about X on Friday", "what's due this week?".
 
 ## Build machine setup
 

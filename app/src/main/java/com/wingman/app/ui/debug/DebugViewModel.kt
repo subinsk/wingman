@@ -1,10 +1,21 @@
 package com.wingman.app.ui.debug
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wingman.app.BuildConfig
+import com.wingman.app.ai.AiParser
+import com.wingman.app.ai.AiSettings
+import com.wingman.app.ai.EngineState
+import com.wingman.app.ai.EngineStats
 import com.wingman.app.ai.ModelFiles
+import com.wingman.app.ai.ModelManager
+import com.wingman.app.ai.ModelParser
+import com.wingman.app.ai.ParseOutcome
+import com.wingman.app.ai.RawOutputCapture
+import com.wingman.app.ai.gb
+import com.wingman.app.data.ActionLogRepository
 import com.wingman.app.data.SampleTasks
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.data.db.ActionLogDao
@@ -19,17 +30,21 @@ import com.wingman.app.domain.reminderPlan
 import com.wingman.app.reminders.ReminderHandler
 import com.wingman.app.reminders.ReminderPermissions
 import com.wingman.app.reminders.ReminderScheduler
-import com.wingman.app.ui.tasks.minuteTicker
 import com.wingman.app.reminders.ReminderSweepWorker
+import com.wingman.app.ui.tasks.minuteTicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -44,7 +59,36 @@ data class DeviceStatus(
     val exactAlarmsAllowed: Boolean,
     val notificationsEnabled: Boolean,
     val modelImported: Boolean,
+    /** The active model: "Gemma 4 E2B · 2.4 GB", or "None". */
+    val modelName: String,
     val modelPath: String,
+)
+
+/** One action_log row: "01:12:05 · paid the rent", "saved:complete_task#12". */
+data class LogRowUi(val time: String, val input: String, val parsedOk: Boolean, val finalAction: String, val output: String)
+
+/** One test sentence's result; [verdict] is null until it has run. */
+data class SmokeRow(val id: String, val input: String, val verdict: SmokeVerdict? = null, val ms: Long? = null)
+
+data class SmokeRun(
+    val running: Boolean = false,
+    val rows: List<SmokeRow> = emptyList(),
+    /** "11/15 passed (73%), 0 wrong · 9.8 s average", once something has run. */
+    val summary: String? = null,
+)
+
+data class AiDebugUi(
+    val engine: EngineState = EngineState.NotLoaded,
+    val stats: EngineStats = EngineStats(),
+    val forceCpu: Boolean = false,
+    val useFakeAi: Boolean = false,
+    /** Models whose GPU run crashed the app, so they load on the CPU: "Gemma 4 E2B". */
+    val gpuOffAfterCrash: List<String> = emptyList(),
+    /** "Use fake AI" exists only in debug builds. */
+    val fakeAllowed: Boolean = BuildConfig.DEBUG,
+    val log: List<LogRowUi> = emptyList(),
+    val smoke: SmokeRun = SmokeRun(),
+    val message: String? = null,
 )
 
 /** One planned reminder: "Wed 7 Oct, 9:00 PM", "Curd expires", "First". */
@@ -76,6 +120,10 @@ class DebugViewModel @Inject constructor(
     private val permissions: ReminderPermissions,
     private val modelFiles: ModelFiles,
     private val clock: Clock,
+    private val modelManager: ModelManager,
+    private val aiSettings: AiSettings,
+    actionLog: ActionLogRepository,
+    @ModelParser private val modelParser: AiParser,
 ) : ViewModel() {
 
     private val appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.BUILD_TYPE})"
@@ -100,6 +148,119 @@ class DebugViewModel @Inject constructor(
 
     fun refresh() {
         device.value = readDevice()
+        modelManager.refreshMemory()
+    }
+
+    // ---- AI (M4) ----
+
+    private val smoke = MutableStateFlow(SmokeRun())
+    private val aiMessage = MutableStateFlow<String?>(null)
+    private var smokeJob: Job? = null
+
+    private val logRows: Flow<List<LogRowUi>> = actionLog.observeRecent(LOG_LIMIT).map { rows ->
+        rows.map { row ->
+            LogRowUi(
+                time = format(Instant.ofEpochMilli(row.createdAt), LOG_TIME_FORMAT),
+                input = row.inputText,
+                parsedOk = row.parsedOk,
+                finalAction = row.finalAction ?: "—",
+                output = row.modelOutputJson ?: "",
+            )
+        }
+    }
+
+    private val settingsFlags: Flow<Triple<Boolean, Boolean, Set<String>>> =
+        combine(aiSettings.forceCpu, aiSettings.useFakeAi, aiSettings.gpuBroken) { cpu, fake, broken -> Triple(cpu, fake, broken) }
+
+    val aiState: StateFlow<AiDebugUi> = combine(
+        combine(modelManager.state, modelManager.stats, ::Pair),
+        settingsFlags,
+        logRows,
+        smoke,
+        aiMessage,
+    ) { (engine, stats), (cpu, fake, broken), log, run, note ->
+        AiDebugUi(
+            engine, stats, cpu, fake,
+            gpuOffAfterCrash = ModelFiles.KNOWN.filter { it.id in broken }.map { it.label },
+            log = log, smoke = run, message = note,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiDebugUi())
+
+    fun loadModel() {
+        aiMessage.value = null
+        viewModelScope.launch {
+            aiMessage.value = try {
+                "Loaded on ${modelManager.load()}."
+            } catch (e: Exception) {
+                e.message
+            }
+        }
+    }
+
+    fun unloadModel() {
+        viewModelScope.launch {
+            modelManager.unload()
+            aiMessage.value = "Unloaded."
+        }
+    }
+
+    fun setForceCpu(value: Boolean) {
+        viewModelScope.launch {
+            modelManager.setForceCpu(value)
+            aiMessage.value = if (value) "CPU only. The next load uses the CPU." else "GPU allowed again. The next load tries it first."
+        }
+    }
+
+    fun setUseFakeAi(value: Boolean) = aiSettings.setUseFakeAi(value)
+
+    /** Lets the active model try the GPU again (after a crash, or a GPU failure this run). */
+    fun resetGpu() {
+        viewModelScope.launch {
+            modelManager.resetGpu()
+            aiMessage.value = "GPU allowed again for the active model. The next load tries it first."
+        }
+    }
+
+    /** Runs `assets/ai/smoke.jsonl` through the real model, one sentence at a time. */
+    fun runSmoke() {
+        if (smokeJob?.isActive == true) return
+        smokeJob = viewModelScope.launch {
+            val cases = context.assets.open(SMOKE_ASSET).bufferedReader().use { SmokeTest.parseCases(it.readText()) }
+            var rows = cases.map { SmokeRow(it.id, it.input) }
+            smoke.value = SmokeRun(running = true, rows = rows)
+            try {
+                cases.forEachIndexed { index, case ->
+                    val started = SystemClock.elapsedRealtime()
+                    val outcome = try {
+                        withContext(RawOutputCapture()) { modelParser.parse(case.input, SmokeTest.context(case)) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        ParseOutcome.Fallback(case.input, e.message ?: e.javaClass.simpleName)
+                    }
+                    val took = SystemClock.elapsedRealtime() - started
+                    rows = rows.toMutableList().also { it[index] = it[index].copy(verdict = SmokeTest.score(case, outcome), ms = took) }
+                    smoke.value = SmokeRun(running = true, rows = rows, summary = smokeSummary(rows))
+                }
+            } finally {
+                smoke.value = SmokeRun(running = false, rows = rows, summary = smokeSummary(rows))
+            }
+        }
+    }
+
+    fun stopSmoke() {
+        smokeJob?.cancel()
+    }
+
+    private fun smokeSummary(rows: List<SmokeRow>): String? {
+        val done = rows.filter { it.verdict != null }
+        if (done.isEmpty()) return null
+        val pass = done.count { it.verdict?.outcome == SmokeOutcome.PASS }
+        val wrong = done.count { it.verdict?.outcome == SmokeOutcome.WRONG }
+        val average = done.mapNotNull { it.ms }.average() / 1000
+        return "%d/%d passed (%d%%), %d wrong · %.1f s average".format(
+            Locale.ENGLISH, pass, done.size, pass * 100 / done.size, wrong, average,
+        )
     }
 
     fun addSampleTasks() {
@@ -198,11 +359,15 @@ class DebugViewModel @Inject constructor(
             exactAlarmsAllowed = permissions.exactAlarmsAllowed(),
             notificationsEnabled = permissions.notificationsEnabled(),
             modelImported = modelFiles.isImported(),
+            modelName = modelFiles.activeSpec?.let { "${it.label} · ${gb(modelFiles.fileFor(it).length())}" } ?: "None",
             modelPath = modelFiles.modelFile.absolutePath,
         )
     }
 
     private companion object {
+        const val SMOKE_ASSET = "ai/smoke.jsonl"
+        const val LOG_LIMIT = 20
+        val LOG_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm:ss", Locale.ENGLISH)
         const val TEST_TITLE = "Test reminder"
         const val TEST_DELAY_SECONDS = 60L
         const val PLANNED_LIMIT = 10

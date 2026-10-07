@@ -1,47 +1,74 @@
 package com.wingman.app.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import com.wingman.app.ui.motion.LocalReduceMotion
+import com.wingman.app.ui.motion.rememberReduceMotion
 
-private val LightColors = lightColorScheme(
-    primary = Violet,
-    onPrimary = Color.White,
-    primaryContainer = SoftViolet,
-    onPrimaryContainer = VioletPressed,
-    secondary = Sunny,
-    onSecondary = Ink,
-    secondaryContainer = SoftViolet,
-    onSecondaryContainer = Ink,
-    tertiary = VioletPressed,
-    onTertiary = Color.White,
-    // The time picker's AM/PM selector uses these; the Material default is pink.
-    tertiaryContainer = SoftViolet,
-    onTertiaryContainer = VioletPressed,
-    background = Ground,
-    onBackground = Ink,
-    surface = Color.White,
-    onSurface = Ink,
-    surfaceVariant = SoftViolet,
-    onSurfaceVariant = Muted,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color.White,
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Ground,
-    surfaceContainerHighest = SoftViolet,
-    outline = ChipBorder,
-    outlineVariant = Hairline,
-    error = Overdue,
-    onError = Color.White,
-)
-
-/** Light theme only for v1; dark theme lands in M5. */
-@Composable
-fun WingmanTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = LightColors,
-        typography = WingmanTypography,
-        content = content,
+/** Material's scheme from ours, so dialogs, pickers and text selection match. */
+private fun materialScheme(c: WingmanColors): ColorScheme {
+    val base = if (c.isDark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = c.violet,
+        onPrimary = c.onViolet,
+        primaryContainer = c.softViolet,
+        onPrimaryContainer = c.violetText,
+        // Pickers draw selected days and the clock hand in `primary`; text buttons use it for their label.
+        inversePrimary = c.accent,
+        secondary = c.sunny,
+        onSecondary = c.onSunny,
+        secondaryContainer = c.softViolet,
+        onSecondaryContainer = c.ink,
+        tertiary = c.violetText,
+        onTertiary = c.ground,
+        // The time picker's AM/PM selector uses these; the Material default is pink.
+        tertiaryContainer = c.softViolet,
+        onTertiaryContainer = c.violetText,
+        background = c.ground,
+        onBackground = c.ink,
+        surface = c.card,
+        onSurface = c.ink,
+        surfaceVariant = c.softViolet,
+        onSurfaceVariant = c.muted,
+        surfaceContainerLowest = c.card,
+        surfaceContainerLow = c.card,
+        surfaceContainer = c.card,
+        surfaceContainerHigh = c.card,
+        surfaceContainerHighest = c.softViolet,
+        surfaceBright = c.card,
+        surfaceDim = c.ground,
+        inverseSurface = c.snackbar,
+        inverseOnSurface = c.onSnackbar,
+        outline = c.chipBorder,
+        outlineVariant = c.hairline,
+        error = c.overdue,
+        onError = c.ground,
+        scrim = androidx.compose.ui.graphics.Color.Black,
     )
+}
+
+/**
+ * Follows the system's dark mode (M5). [darkTheme] can force one (e.g. a preview). Also provides
+ * [LocalReduceMotion] from the system's animation setting.
+ */
+@Composable
+fun WingmanTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val colors = if (darkTheme) WingmanColors.Dark else WingmanColors.Light
+    val reduceMotion = rememberReduceMotion()
+    CompositionLocalProvider(
+        LocalWingmanColors provides colors,
+        LocalReduceMotion provides reduceMotion,
+    ) {
+        MaterialTheme(
+            colorScheme = remember(colors) { materialScheme(colors) },
+            typography = WingmanTypography,
+            content = content,
+        )
+    }
 }

@@ -14,12 +14,20 @@ import androidx.compose.ui.unit.dp
 import com.wingman.app.R
 import com.wingman.app.ui.theme.Sunny
 
-/** Wingman's face. [ring] adds the 2dp sunny ring used on the home header and widget. */
+/**
+ * Wingman's face. [ring] adds the 2dp sunny ring used on the home header and widget. Decorative by default
+ * (the name is always next to it); pass [contentDescription] where the face stands alone.
+ */
 @Composable
-fun WingmanAvatar(size: Dp, modifier: Modifier = Modifier, ring: Boolean = false) {
+fun WingmanAvatar(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    ring: Boolean = false,
+    contentDescription: String? = null,
+) {
     Image(
         painter = painterResource(R.drawable.wingman_head),
-        contentDescription = null,
+        contentDescription = contentDescription,
         contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)

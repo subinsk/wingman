@@ -9,10 +9,12 @@ import com.wingman.app.domain.Completion
 import com.wingman.app.domain.DraftError
 import com.wingman.app.domain.DraftWarning
 import com.wingman.app.domain.Task
+import com.wingman.app.domain.TaskSource
 import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.toNewTask
 import com.wingman.app.domain.validateDraft
 import com.wingman.app.domain.withDraft
+import com.wingman.app.ui.components.UiMessage
 import com.wingman.app.ui.format.doneLabel
 import com.wingman.app.ui.format.historyLine
 import com.wingman.app.ui.navigation.TaskEditRoute
@@ -56,6 +58,9 @@ data class TaskEditUiState(
 /** One-shot results that close the screen. */
 enum class TaskEditResult { SAVED, DELETED }
 
+/** A result and what to tell the user on the screen underneath ("Saved." with Undo), if anything. */
+data class TaskEditOutcome(val result: TaskEditResult, val message: UiMessage?)
+
 /**
  * Holds the form across rotation (the ViewModel outlives the configuration change) and process death (the
  * form is mirrored into [SavedStateHandle]), and does the validate → save step. All writes go through
@@ -74,7 +79,9 @@ class TaskEditViewModel @Inject constructor(
     /** A draft saved before the process was killed, if any. It wins over the stored task. */
     private val restored: TaskForm? = savedStateHandle.get<String>(FORM_KEY)?.let(TaskForm::decode)
 
-    private val form = MutableStateFlow(restored ?: TaskForm.new(route.title))
+    private val form = MutableStateFlow(
+        restored ?: route.prefill?.let(TaskForm::decode)?.takeIf { isNew } ?: TaskForm.new(route.title),
+    )
     private val loaded = MutableStateFlow(isNew)
     private val missing = MutableStateFlow(false)
     private val showErrors = MutableStateFlow(false)
@@ -116,8 +123,13 @@ class TaskEditViewModel @Inject constructor(
             TaskEditUiState(isNew = isNew, loaded = isNew, form = form.value, today = today()),
         )
 
-    private val _results = Channel<TaskEditResult>(Channel.BUFFERED)
-    val results: Flow<TaskEditResult> = _results.receiveAsFlow()
+    private val _results = Channel<TaskEditOutcome>(Channel.BUFFERED)
+    val results: Flow<TaskEditOutcome> = _results.receiveAsFlow()
+
+    private val _messages = Channel<UiMessage>(Channel.BUFFERED)
+
+    /** Messages while the screen stays open (Reopen, with Undo). */
+    val messages: Flow<UiMessage> = _messages.receiveAsFlow()
 
     init {
         if (!isNew) {
@@ -162,19 +174,23 @@ class TaskEditViewModel @Inject constructor(
         }
         busy.value = true
         viewModelScope.launch {
-            val ok = if (isNew) {
-                repository.add(draft.toNewTask(validation, now))
-                true
+            val message: UiMessage? = if (isNew) {
+                val task = draft.toNewTask(validation, now)
+                // Opened from an AI card's Edit: still the AI's task, with the sentence it came from.
+                val id = repository.add(route.sourceText?.let { task.copy(source = TaskSource.AI, sourceText = it) } ?: task)
+                // The Chat card that opened the form says "Saved from the form." itself.
+                if (route.aiCard != null) null else UiMessage(ADDED) { repository.deleteIfUntouched(id) }
             } else {
                 val base = original.value
-                base != null && repository.update(base.withDraft(draft, validation, now))
+                val saved = base?.let { repository.updateAndGet(it.withDraft(draft, validation, now)) }
+                if (base == null || saved == null) {
+                    busy.value = false
+                    missing.value = true
+                    return@launch
+                }
+                UiMessage(SAVED) { repository.revert(base, saved) }
             }
-            if (ok) {
-                _results.send(TaskEditResult.SAVED)
-            } else {
-                busy.value = false
-                missing.value = true
-            }
+            _results.send(TaskEditOutcome(TaskEditResult.SAVED, message))
         }
     }
 
@@ -182,8 +198,9 @@ class TaskEditViewModel @Inject constructor(
         if (isNew || busy.value) return
         busy.value = true
         viewModelScope.launch {
+            val title = original.value?.title ?: form.value.title.trim()
             repository.delete(route.taskId)
-            _results.send(TaskEditResult.DELETED)
+            _results.send(TaskEditOutcome(TaskEditResult.DELETED, UiMessage("Deleted “$title”.")))
         }
     }
 
@@ -191,7 +208,14 @@ class TaskEditViewModel @Inject constructor(
     fun reopen() {
         if (isNew || busy.value) return
         viewModelScope.launch {
-            repository.reopen(route.taskId)?.let { original.value = it }
+            val before = original.value ?: return@launch
+            val reopened = repository.reopen(route.taskId) ?: return@launch
+            original.value = reopened
+            _messages.send(
+                UiMessage("It's back on your list.") {
+                    repository.revert(before, reopened)?.let { original.value = it }
+                },
+            )
         }
     }
 
@@ -199,5 +223,7 @@ class TaskEditViewModel @Inject constructor(
 
     private companion object {
         const val FORM_KEY = "task_form"
+        const val ADDED = "Added. I'll keep an eye on it."
+        const val SAVED = "Saved."
     }
 }

@@ -14,8 +14,10 @@ import com.wingman.app.domain.afterCompletion
 import com.wingman.app.domain.canComplete
 import com.wingman.app.domain.reminded
 import com.wingman.app.domain.reopened
+import com.wingman.app.domain.revertTo
 import com.wingman.app.domain.snoozed
 import com.wingman.app.domain.undoCompletion
+import com.wingman.app.domain.untouchedSinceAdded
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
@@ -67,7 +69,10 @@ class TaskRepository @Inject constructor(
      * Saves an edit. Keeps the stored createdAt and reminder bookkeeping (the screen's copy may be older);
      * returns false if the task no longer exists.
      */
-    suspend fun update(task: Task): Boolean {
+    suspend fun update(task: Task): Boolean = updateAndGet(task) != null
+
+    /** [update], returning the row as saved (null if the task no longer exists), for an Undo. */
+    suspend fun updateAndGet(task: Task): Task? {
         val saved = database.withTransaction {
             val existing = taskDao.get(task.id) ?: return@withTransaction null
             task.copy(
@@ -77,9 +82,34 @@ class TaskRepository @Inject constructor(
             ).also {
                 taskDao.update(it.toEntity())
             }
-        } ?: return false
+        } ?: return null
         notify(TaskChange.Saved(saved))
-        return true
+        return saved
+    }
+
+    /**
+     * Undo for an edit, a snooze or a reopen: puts the task back to [before], only if it's still exactly what
+     * the change saved ([after]). Returns the restored task, or null if something changed it since.
+     */
+    suspend fun revert(before: Task, after: Task): Task? {
+        val restored = database.withTransaction {
+            val current = taskDao.get(before.id)?.toDomain() ?: return@withTransaction null
+            current.revertTo(before, after, clock.instant())?.also { taskDao.update(it.toEntity()) }
+        } ?: return null
+        notify(TaskChange.Saved(restored))
+        return restored
+    }
+
+    /** Undo for adding a task: deletes it if nothing has changed it since. Returns whether it was deleted. */
+    suspend fun deleteIfUntouched(id: Long): Boolean {
+        val deleted = database.withTransaction {
+            val task = taskDao.get(id)?.toDomain() ?: return@withTransaction false
+            if (!task.untouchedSinceAdded()) return@withTransaction false
+            taskDao.delete(id)
+            true
+        }
+        if (deleted) notify(TaskChange.Deleted(id))
+        return deleted
     }
 
     /** Deletes the task; its completions go with it (foreign-key cascade). */

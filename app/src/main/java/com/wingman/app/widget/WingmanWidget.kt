@@ -26,6 +26,7 @@ import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider as DayNight
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -40,18 +41,13 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.wingman.app.MainActivity
 import com.wingman.app.R
 import com.wingman.app.domain.DueTone
 import com.wingman.app.domain.WidgetRow
 import com.wingman.app.domain.WidgetSummary
 import com.wingman.app.reminders.ReminderIntents
-import com.wingman.app.ui.theme.Ink
-import com.wingman.app.ui.theme.Muted
-import com.wingman.app.ui.theme.Overdue
-import com.wingman.app.ui.theme.Violet
-import com.wingman.app.ui.theme.VioletPressed
+import com.wingman.app.ui.theme.Palette
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.stateIn
 
@@ -63,7 +59,8 @@ import kotlinx.coroutines.flow.stateIn
  *   there's no constructor injection), and stays live while the session runs.
  * - [SizeMode.Responsive] with one layout per row count (see [WidgetLayout]), so a short widget shows fewer
  *   rows instead of clipping one.
- * - Light palette only for now (dark theme is M5). System fonts: Glance can't use the bundled ones, so
+ * - Day and night colours from [Palette] (Glance picks by the launcher's night mode; the ring drawables have
+ *   `drawable-night` twins). System fonts: Glance can't use the bundled ones, so
  *   weights stand in (Bricolage 700 → bold, Figtree 600 → medium).
  * - The only image is a pre-scaled 128px avatar resource, drawn by the launcher, so no bitmap travels in the
  *   RemoteViews (Android 17 caps widget bitmap memory).
@@ -110,10 +107,16 @@ class WingmanWidget : GlanceAppWidget() {
     }
 }
 
-private val White = ColorProvider(Color.White)
-private val InkText = ColorProvider(Ink)
-private val MutedText = ColorProvider(Muted)
-private val VioletFill = ColorProvider(Violet)
+/** A day/night pair from the light and dark schemes. */
+private fun dayNight(pick: (com.wingman.app.ui.theme.Scheme) -> Long) =
+    DayNight(day = Color(pick(Palette.Light)), night = Color(pick(Palette.Dark)))
+
+private val CardFill = dayNight { it.card }
+private val InkText = dayNight { it.ink }
+private val MutedText = dayNight { it.muted }
+private val VioletFill = dayNight { it.violet }
+private val OverdueText = dayNight { it.overdue }
+private val SoonText = dayNight { it.violetText }
 
 /** The task id and the occurrence (`dueAt`) the row showed, for [CompleteTaskAction]. */
 internal val TaskIdKey = ActionParameters.Key<Long>("taskId")
@@ -129,7 +132,7 @@ private fun WidgetContent(summary: WidgetSummary, interactive: Boolean = true) {
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .background(White)
+            .background(CardFill)
             .cornerRadius(28.dp)
             .padding(
                 start = WidgetLayout.PADDING_START.dp,
@@ -216,9 +219,9 @@ private fun TaskRow(row: WidgetRow, interactive: Boolean) {
         GlanceModifier
     }
     val (ring, labelColor, labelWeight) = when (row.tone) {
-        DueTone.OVERDUE -> Triple(R.drawable.ic_widget_ring_overdue, Overdue, FontWeight.Medium)
-        DueTone.SOON -> Triple(R.drawable.ic_widget_ring_soon, VioletPressed, FontWeight.Medium)
-        DueTone.LATER -> Triple(R.drawable.ic_widget_ring_later, Muted, FontWeight.Normal)
+        DueTone.OVERDUE -> Triple(R.drawable.ic_widget_ring_overdue, OverdueText, FontWeight.Medium)
+        DueTone.SOON -> Triple(R.drawable.ic_widget_ring_soon, SoonText, FontWeight.Medium)
+        DueTone.LATER -> Triple(R.drawable.ic_widget_ring_later, MutedText, FontWeight.Normal)
     }
     Row(
         modifier = GlanceModifier.fillMaxWidth().height(WidgetLayout.ROW_HEIGHT.dp),
@@ -250,7 +253,7 @@ private fun TaskRow(row: WidgetRow, interactive: Boolean) {
                 Spacer(GlanceModifier.width(4.dp))
                 Text(
                     text = row.label,
-                    style = TextStyle(color = ColorProvider(labelColor), fontSize = 14.sp, fontWeight = labelWeight),
+                    style = TextStyle(color = labelColor, fontSize = 14.sp, fontWeight = labelWeight),
                     maxLines = 1,
                     modifier = GlanceModifier.padding(end = 8.dp),
                 )

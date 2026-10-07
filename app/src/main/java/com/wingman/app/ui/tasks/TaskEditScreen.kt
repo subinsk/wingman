@@ -1,6 +1,31 @@
 package com.wingman.app.ui.tasks
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import com.wingman.app.R
+import com.wingman.app.ui.components.EmptyState
+import com.wingman.app.ui.components.LocalAppMessages
+import com.wingman.app.ui.components.MessagesEffect
+import com.wingman.app.ui.components.SkeletonBlock
+import com.wingman.app.ui.components.SkeletonColumn
+import com.wingman.app.ui.components.WingmanSnackbarHost
+import com.wingman.app.ui.motion.Motion
+import com.wingman.app.ui.motion.rememberHaptics
+import com.wingman.app.ui.theme.CardSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -99,14 +123,21 @@ private enum class Section { KIND, CATEGORY, IMPORTANCE, REPEATS, REMIND }
 @Composable
 fun TaskEditScreen(
     onBack: () -> Unit,
+    onResult: (TaskEditResult) -> Unit = {},
     viewModel: TaskEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // Close once, on the first result.
+    val messages = LocalAppMessages.current
+    val haptics = rememberHaptics()
+    // Close once, on the first result (reported first, while the screen below is still the previous entry).
+    // The message ("Saved." with Undo) goes to the activity's snackbar, so it shows on the screen underneath.
     LaunchedEffect(viewModel) {
-        viewModel.results.first()
+        val outcome = viewModel.results.first()
+        onResult(outcome.result)
+        outcome.message?.let { m -> if (m.undo != null) messages.showUndo(m.text, m.undo) else messages.show(m.text) }
         onBack()
     }
+    MessagesEffect(viewModel.messages)
 
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
@@ -119,8 +150,23 @@ fun TaskEditScreen(
     Scaffold(
         containerColor = Ground,
         topBar = { WingmanTopBar(title = if (state.isNew) "New task" else "Edit task", onBack = onBack) },
+        snackbarHost = { WingmanSnackbarHost(messages.hostState) },
     ) { innerPadding ->
-        if (!state.loaded) return@Scaffold
+        if (!state.loaded) {
+            FormSkeleton(Modifier.padding(top = innerPadding.calculateTopPadding()))
+            return@Scaffold
+        }
+        if (state.missing) {
+            Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = "This one's gone",
+                    body = "It may have been deleted somewhere else. Nothing to do here.",
+                    action = "Back",
+                    onAction = onBack,
+                )
+            }
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -131,15 +177,6 @@ fun TaskEditScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.missing) {
-                Text(
-                    text = "This task is gone. It may have been deleted.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Muted,
-                )
-                return@Column
-            }
-
             state.doneLabel?.let { label ->
                 DoneBanner(label = label, onReopen = viewModel::reopen)
             }
@@ -252,8 +289,11 @@ fun TaskEditScreen(
                 ) {
                     PillButton(
                         text = if (state.isNew) "Save task" else "Save changes",
-                        onClick = viewModel::save,
-                        enabled = !state.busy,
+                        onClick = {
+                            haptics.confirm()
+                            viewModel.save()
+                        },
+                        loading = state.busy,
                         modifier = Modifier.weight(1f),
                     )
                     PillButton(text = "Cancel", onClick = onBack, kind = PillKind.Outline)
@@ -304,7 +344,11 @@ fun TaskEditScreen(
     if (confirmingDelete) {
         DeleteDialog(
             title = form.title.trim(),
-            onConfirm = { confirmingDelete = false; viewModel.delete() },
+            onConfirm = {
+                confirmingDelete = false
+                haptics.reject()
+                viewModel.delete()
+            },
             onDismiss = { confirmingDelete = false },
         )
     }
@@ -338,14 +382,14 @@ private fun DoneBanner(label: String, onReopen: () -> Unit) {
     }
 }
 
-/** White card with a hairline border, like the confirmation card in Chat.html. */
+/** Card (white, or deep violet at night) with a hairline border, like the confirmation card in Chat.html. */
 @Composable
 private fun FormCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(CardSurface)
             .border(1.dp, Hairline, RoundedCornerShape(20.dp))
             .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 16.dp),
         content = content,
@@ -378,9 +422,13 @@ private fun TitleField(value: String, onValueChange: (String) -> Unit, autofocus
                 inner()
             },
         )
-        if (error != null) {
+        AnimatedVisibility(
+            visible = error != null,
+            enter = expandVertically(Motion.enter()) + fadeIn(Motion.enter()),
+            exit = shrinkVertically(Motion.exit()) + fadeOut(Motion.exit()),
+        ) {
             Text(
-                text = error,
+                text = error.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = Overdue,
                 modifier = Modifier.padding(top = 4.dp),
@@ -398,6 +446,7 @@ private fun FormRow(
     expanded: Boolean = false,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val chevron by animateFloatAsState(if (expanded) 90f else 0f, Motion.standard(), label = "chevron")
     Column(Modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = 1.dp, color = Hairline)
         Row(
@@ -405,7 +454,10 @@ private fun FormRow(
                 .fillMaxWidth()
                 .clickable(onClickLabel = "Change $label", onClick = onClick)
                 .defaultMinSize(minHeight = 48.dp)
-                .padding(vertical = 10.dp),
+                .padding(vertical = 10.dp)
+                .semantics {
+                    if (content != null) stateDescription = if (expanded) "Expanded" else "Collapsed"
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -414,11 +466,29 @@ private fun FormRow(
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
                 color = Muted,
             )
-            Spacer(Modifier.weight(1f))
-            Text(text = value, style = MaterialTheme.typography.labelLarge, color = Ink)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = Ink,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
+            // Rows that open choices underneath get a chevron that turns as they open.
+            if (content != null) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = Muted,
+                    modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevron },
+                )
+            }
         }
         if (content != null) {
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(Motion.enter()) + fadeIn(Motion.enter()),
+                exit = shrinkVertically(Motion.exit(Motion.MEDIUM)) + fadeOut(Motion.exit()),
+            ) {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     content()
                 }
@@ -429,10 +499,8 @@ private fun FormRow(
 
 @Composable
 private fun Chips(content: @Composable () -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { content() }
+    // Chips are 40dp tall in 48dp touch targets, which already space the rows apart.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
@@ -521,13 +589,15 @@ private fun FormMessages(errors: Set<DraftError>, warnings: Set<DraftWarning>) {
         if (DraftError.INVALID_RECURRENCE in errors) add("That repeat rule doesn't look right. Pick it again?")
         if (DraftWarning.DUE_IN_PAST in warnings) add("That's already in the past, so it'll show as overdue.")
     }
-    lines.forEach {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.bodySmall,
-            color = Overdue,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+    Column(Modifier.animateContentSize(Motion.standard())) {
+        lines.forEach {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = Overdue,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 
@@ -545,7 +615,7 @@ private fun DueDateDialog(
     onDismiss: () -> Unit,
 ) {
     val pickerState = rememberDatePickerState(initialSelectedDateMillis = (initial ?: today).toPickerMillis())
-    val colors = DatePickerDefaults.colors(containerColor = Color.White)
+    val colors = DatePickerDefaults.colors(containerColor = CardSurface)
     DatePickerDialog(
         onDismissRequest = onDismiss,
         colors = colors,
@@ -577,7 +647,7 @@ private fun DueTimeDialog(initial: LocalTime?, onPick: (LocalTime?) -> Unit, onD
     val start = initial ?: ALL_DAY_TIME
     val pickerState = rememberTimePickerState(initialHour = start.hour, initialMinute = start.minute, is24Hour = false)
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = Color.White) {
+        Surface(shape = RoundedCornerShape(28.dp), color = CardSurface) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "Pick a time",
@@ -611,7 +681,7 @@ private fun DueTimeDialog(initial: LocalTime?, onPick: (LocalTime?) -> Unit, onD
 private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = CardSurface,
         title = {
             Text("Delete “$title”?", style = MaterialTheme.typography.headlineSmall, color = Ink)
         },
@@ -627,4 +697,29 @@ private fun DeleteDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> 
             }
         },
     )
+}
+
+/** The form's shape while an existing task loads: a title line and a few label/value rows. */
+@Composable
+private fun FormSkeleton(modifier: Modifier = Modifier) {
+    SkeletonColumn(modifier.fillMaxSize().padding(16.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(CardSurface)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            SkeletonBlock(Modifier.fillMaxWidth(0.7f), height = 24.dp)
+            repeat(6) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SkeletonBlock(width = 72.dp, height = 14.dp)
+                    Spacer(Modifier.weight(1f))
+                    SkeletonBlock(width = 96.dp, height = 14.dp)
+                }
+            }
+            SkeletonBlock(height = 48.dp, shape = CircleShape)
+        }
+    }
 }
