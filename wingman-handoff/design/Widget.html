@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wingman home screen widget</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&amp;family=Figtree:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5B3FD9}a:hover{color:#4429B8}
+button:focus-visible{outline:2px solid #FFD23F;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 364px; box-sizing: border-box; padding: 24px 16px; display: flex; align-items: flex-start; justify-content: center; background: #CFC6FA; font-family: Figtree, system-ui, sans-serif; color: #1C1240">
+
+<div style="width: 358px; box-sizing: border-box; background: #FFFFFF; border-radius: 28px; padding: 12px 12px 10px 8px; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 0 4px 8px">
+<img src="../assets/wingman-head.png" alt="" style="width: 32px; height: 32px; border-radius: 999px; object-fit: cover; border: 2px solid #FFD23F; box-sizing: border-box">
+<div style="flex: 1; display: flex; flex-direction: column">
+<span style="font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 16px">Wingman</span>
+<span style="font-size: 13px; color: #5A5277">2 things need you</span>
+</div>
+<button aria-label="Ask Wingman" style="width: 44px; height: 44px; border: none; border-radius: 999px; background: #5B3FD9; color: #FFFFFF; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 4px; height: 44px">
+<button aria-label="Mark Pay rent done" style="width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid #C4281C; box-sizing: border-box; display: block"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Pay rent</span>
+<span style="padding-right: 8px; font-size: 14px; font-weight: 600; color: #C4281C">2 days late</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; height: 44px">
+<button aria-label="Mark Curd expires done" style="width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid #5B3FD9; box-sizing: border-box; display: block"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Curd expires</span>
+<span style="padding-right: 8px; font-size: 14px; font-weight: 600; color: #4429B8">Tonight</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; height: 44px">
+<button aria-label="Mark Call the plumber done" style="width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid #5B3FD9; box-sizing: border-box; display: block"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Call the plumber</span>
+<span style="padding-right: 8px; font-size: 14px; font-weight: 600; color: #4429B8">6 PM</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; height: 44px">
+<button aria-label="Mark Electricity bill done" style="width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid #A99FD6; box-sizing: border-box; display: block"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Electricity bill</span>
+<span style="padding-right: 8px; font-size: 14px; color: #5A5277">Fri</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; height: 44px">
+<button aria-label="Mark Call mom done" style="width: 44px; height: 44px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer"><span style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid #A99FD6; box-sizing: border-box; display: block"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Call mom</span>
+<span style="padding-right: 8px; font-size: 14px; color: #5A5277">Sun</span>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":364}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
