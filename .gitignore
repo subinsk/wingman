@@ -16,3 +16,7 @@ build/
 
 # The on-device model is never committed or bundled (~2.6 GB)
 *.litertlm
+
+# JVM crash dumps
+hs_err_pid*.log
+replay_pid*.log

@@ -22,3 +22,14 @@ data class Task(
     /** The original sentence, when the task came from the AI. */
     val sourceText: String? = null,
 )
+
+/** One finished occurrence of a task. [dueAtThen] is the due time it was completed against. */
+data class Completion(
+    val id: Long = 0,
+    val taskId: Long,
+    val completedAt: Long,
+    val dueAtThen: Long?,
+)
+
+/** A finished one-off task and when it was finished (its latest completion). */
+data class DoneTask(val task: Task, val doneAt: Long)

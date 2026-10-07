@@ -1,20 +1,20 @@
 package com.wingman.app.ui.format
 
+import com.wingman.app.domain.Completion
+import com.wingman.app.domain.formatDay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-// Fixed English locale so "PM" and month names stay consistent with the app's copy.
-private val dayMonth = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val clockTime = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+// Relative due labels ("Overdue 2d", "Today 6 PM") live in domain/DueLabel.kt; these are the screen-only bits.
 
-/**
- * "Fri 10 Oct" or "Fri 10 Oct, 6:00 PM". M3 replaces this with relative labels
- * ("Overdue 2d", "Today 6 PM", "In 3 days").
- */
-fun formatDueShort(dueAt: Long?, allDay: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
-    if (dueAt == null) return "No date"
-    val local = Instant.ofEpochMilli(dueAt).atZone(zone)
-    return if (allDay) local.format(dayMonth) else "${local.format(dayMonth)}, ${local.format(clockTime)}"
+/** "Done Tue 7 Oct, was due Mon 5 Oct", or "Done Tue 7 Oct" for an undated task. */
+fun historyLine(completion: Completion, today: LocalDate, zone: ZoneId): String {
+    val done = "Done " + formatDay(Instant.ofEpochMilli(completion.completedAt).atZone(zone).toLocalDate(), today)
+    val due = completion.dueAtThen ?: return done
+    return "$done, was due " + formatDay(Instant.ofEpochMilli(due).atZone(zone).toLocalDate(), today)
 }
+
+/** "Done Tue 7 Oct" for a finished one-off task, from when it was finished. */
+fun doneLabel(doneAt: Long, today: LocalDate, zone: ZoneId): String =
+    "Done " + formatDay(Instant.ofEpochMilli(doneAt).atZone(zone).toLocalDate(), today)

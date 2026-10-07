@@ -44,8 +44,10 @@ fun DebugScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
                 .verticalScroll(rememberScrollState())
+                // Scroll behind the gesture bar, but let the last card clear it.
+                .padding(bottom = innerPadding.calculateBottomPadding())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

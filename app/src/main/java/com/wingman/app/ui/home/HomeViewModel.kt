@@ -3,33 +3,52 @@ package com.wingman.app.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wingman.app.ai.ModelFiles
+import com.wingman.app.data.CompletionUndo
 import com.wingman.app.data.TaskRepository
+import com.wingman.app.domain.Priority
 import com.wingman.app.domain.Task
+import com.wingman.app.domain.dueLabel
+import com.wingman.app.domain.effectiveDueAt
+import com.wingman.app.ui.tasks.CompletedEvent
+import com.wingman.app.ui.tasks.TaskCompleter
+import com.wingman.app.ui.tasks.TaskRowUi
+import com.wingman.app.ui.tasks.minuteTicker
+import com.wingman.app.ui.tasks.toRowUi
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
+/** One line in the briefing card: "Pay rent · 2 days late". */
+data class BriefingLine(val taskId: Long, val title: String, val text: String, val updatedAt: Long)
+
 data class HomeUiState(
     val greeting: String,
     val dateLabel: String,
-    /** Top 3 open tasks. Built in code, no AI call. */
-    val briefing: List<Task> = emptyList(),
-    val upNext: List<Task> = emptyList(),
+    /** Top 3 open tasks by priority score. Built in code, no AI call. */
+    val briefing: List<BriefingLine> = emptyList(),
+    /** Tasks 4–6 by priority score. */
+    val upNext: List<TaskRowUi> = emptyList(),
     val aiReady: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     repository: TaskRepository,
+    private val completer: TaskCompleter,
     private val modelFiles: ModelFiles,
     private val clock: Clock,
 ) : ViewModel() {
@@ -38,21 +57,41 @@ class HomeViewModel @Inject constructor(
     private val resumeTick = MutableStateFlow(0)
 
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.observeOpenTasks(), resumeTick) { tasks, _ -> buildState(tasks) }
+        combine(repository.observeOpenTasks(), minuteTicker(clock), resumeTick) { tasks, _, _ -> buildState(tasks) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), buildState(emptyList()))
+
+    private val _completed = Channel<CompletedEvent>(Channel.BUFFERED)
+    val completed: Flow<CompletedEvent> = _completed.receiveAsFlow()
 
     fun onResume() = resumeTick.update { it + 1 }
 
-    // M1 swaps list order for the priority score; the split into briefing/up next stays.
+    /** [seenUpdatedAt] is the task's `updatedAt` as shown, so a double tap can't complete it twice. */
+    fun complete(taskId: Long, seenUpdatedAt: Long) {
+        viewModelScope.launch { completer.complete(taskId, seenUpdatedAt)?.let { _completed.send(it) } }
+    }
+
+    fun undo(undo: CompletionUndo) {
+        viewModelScope.launch { completer.undo(undo) }
+    }
+
     private fun buildState(tasks: List<Task>): HomeUiState {
-        val now = clock.instant().atZone(ZoneId.systemDefault())
+        val zone = ZoneId.systemDefault()
+        val instant = clock.instant()
+        val now = instant.atZone(zone)
+        val sorted = Priority.sort(tasks, instant, zone)
         return HomeUiState(
             greeting = greetingFor(now.hour),
             dateLabel = now.format(DATE_FORMAT),
-            briefing = tasks.take(BRIEFING_SIZE),
-            upNext = tasks.drop(BRIEFING_SIZE).take(UP_NEXT_SIZE),
+            briefing = sorted.take(BRIEFING_SIZE).map { it.toBriefingLine(instant, zone) },
+            upNext = sorted.drop(BRIEFING_SIZE).take(UP_NEXT_SIZE).map { it.toRowUi(instant, zone) },
             aiReady = modelFiles.isImported(),
         )
+    }
+
+    private fun Task.toBriefingLine(now: Instant, zone: ZoneId): BriefingLine {
+        val label = dueLabel(now, zone)
+        val text = if (effectiveDueAt(now) == null) title else "$title · ${label.phrase}"
+        return BriefingLine(id, title, text, updatedAt)
     }
 
     private companion object {

@@ -1,19 +1,46 @@
 package com.wingman.app.data.db
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** A DONE task with the time of its latest completion. */
+data class DoneTaskRow(
+    @Embedded val task: TaskEntity,
+    val doneAt: Long,
+)
+
 @Dao
 interface TaskDao {
-    // M1 replaces this ordering with the priority score; for now, soonest first and undated last.
+    // Callers sort by the priority score (it depends on "now"); this order is only a stable fallback.
     @Query("SELECT * FROM tasks WHERE status IN ('ACTIVE', 'SNOOZED') ORDER BY dueAt IS NULL, dueAt, id")
     fun observeOpen(): Flow<List<TaskEntity>>
 
+    /**
+     * Finished one-off tasks, most recently finished first. "Finished" is the latest completion, so editing
+     * a done task doesn't move it; `updatedAt` is only a fallback for rows without a completion.
+     */
+    @Query(
+        """
+        SELECT tasks.*,
+            COALESCE((SELECT MAX(completedAt) FROM completions WHERE completions.taskId = tasks.id), tasks.updatedAt)
+                AS doneAt
+        FROM tasks
+        WHERE status = 'DONE'
+        ORDER BY doneAt DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeDone(limit: Int): Flow<List<DoneTaskRow>>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    fun observe(id: Long): Flow<TaskEntity?>
 
     @Query("SELECT COUNT(*) FROM tasks")
     fun observeCount(): Flow<Int>
@@ -39,8 +66,11 @@ interface CompletionDao {
     @Insert
     suspend fun insert(completion: CompletionEntity): Long
 
-    @Query("SELECT * FROM completions WHERE taskId = :taskId ORDER BY completedAt DESC")
+    @Query("SELECT * FROM completions WHERE taskId = :taskId ORDER BY completedAt DESC, id DESC")
     fun observeForTask(taskId: Long): Flow<List<CompletionEntity>>
+
+    @Query("DELETE FROM completions WHERE id = :id")
+    suspend fun delete(id: Long)
 
     @Query("SELECT COUNT(*) FROM completions")
     fun observeCount(): Flow<Int>

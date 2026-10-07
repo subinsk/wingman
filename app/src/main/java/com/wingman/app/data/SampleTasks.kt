@@ -1,18 +1,16 @@
 package com.wingman.app.data
 
+import com.wingman.app.domain.ALL_DAY_TIME
 import com.wingman.app.domain.Category
 import com.wingman.app.domain.Importance
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskKind
 import com.wingman.app.domain.defaultLeadMinutes
-import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 /** The mockups' example tasks, placed relative to [now]. Used by the debug screen. */
 object SampleTasks {
-
-    private val ALL_DAY_TIME: LocalTime = LocalTime.of(9, 0)
 
     fun build(now: ZonedDateTime): List<Task> {
         val today = now.toLocalDate()

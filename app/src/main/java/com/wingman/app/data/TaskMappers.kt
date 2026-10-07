@@ -1,6 +1,8 @@
 package com.wingman.app.data
 
+import com.wingman.app.data.db.CompletionEntity
 import com.wingman.app.data.db.TaskEntity
+import com.wingman.app.domain.Completion
 import com.wingman.app.domain.Task
 
 fun TaskEntity.toDomain(): Task = Task(
@@ -39,4 +41,18 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     updatedAt = updatedAt,
     source = source,
     sourceText = sourceText,
+)
+
+fun CompletionEntity.toDomain(): Completion = Completion(
+    id = id,
+    taskId = taskId,
+    completedAt = completedAt,
+    dueAtThen = dueAtThen,
+)
+
+fun Completion.toEntity(): CompletionEntity = CompletionEntity(
+    id = id,
+    taskId = taskId,
+    completedAt = completedAt,
+    dueAtThen = dueAtThen,
 )

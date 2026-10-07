@@ -16,6 +16,9 @@ private val LightColors = lightColorScheme(
     onSecondaryContainer = Ink,
     tertiary = VioletPressed,
     onTertiary = Color.White,
+    // The time picker's AM/PM selector uses these; the Material default is pink.
+    tertiaryContainer = SoftViolet,
+    onTertiaryContainer = VioletPressed,
     background = Ground,
     onBackground = Ink,
     surface = Color.White,
