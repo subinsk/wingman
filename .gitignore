@@ -1,0 +1,18 @@
+# Gradle / Android Studio
+.gradle/
+.kotlin/
+build/
+/local.properties
+/.idea/
+*.iml
+/captures
+.externalNativeBuild/
+.cxx/
+.DS_Store
+
+# Build outputs
+*.apk
+*.aab
+
+# The on-device model is never committed or bundled (~2.6 GB)
+*.litertlm
