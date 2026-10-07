@@ -22,6 +22,7 @@ fun TaskEntity.toDomain(): Task = Task(
     updatedAt = updatedAt,
     source = source,
     sourceText = sourceText,
+    lastRemindedAt = lastRemindedAt,
 )
 
 fun Task.toEntity(): TaskEntity = TaskEntity(
@@ -41,6 +42,7 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     updatedAt = updatedAt,
     source = source,
     sourceText = sourceText,
+    lastRemindedAt = lastRemindedAt,
 )
 
 fun CompletionEntity.toDomain(): Completion = Completion(

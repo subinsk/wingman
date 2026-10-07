@@ -7,6 +7,15 @@
         android:name="android.permission.INTERNET"
         tools:node="remove" />
 
+    <!-- Reminders (M2). USE_EXACT_ALARM is granted at install on Android 13+ and can't be revoked;
+         SCHEDULE_EXACT_ALARM only covers Android 12 (API 31–32). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- allowBackup=false: no Google Drive backup, nothing leaves the phone. -->
     <application
         android:name=".WingmanApp"
@@ -16,14 +25,52 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Wingman">
 
+        <!-- singleTop: tapping a reminder while the app is open delivers onNewIntent instead of a second copy. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Reminder alarms and notification buttons: explicit intents from our own PendingIntents only. -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".reminders.NotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- System broadcasts reach non-exported receivers (WorkManager's own reschedule receiver does the
+             same). No LOCKED_BOOT_COMPLETED: Room isn't readable before the first unlock. -->
+        <receiver
+            android:name=".reminders.RescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIMEZONE_OFFSET_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- WorkManager is configured by WingmanApp (HiltWorkerFactory): remove only its initializer,
+             keeping the other androidx.startup initializers (lifecycle, emoji2, profile installer). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
     </application>
 </manifest>

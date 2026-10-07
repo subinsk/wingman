@@ -34,6 +34,9 @@ enum class PillKind {
 
     /** Soft violet fill: small inline actions ("Add"). */
     Soft,
+
+    /** White outline on the violet briefing card, white text: the second action ("Remind me tonight"). */
+    OnViolet,
 }
 
 @Composable
@@ -51,6 +54,7 @@ fun PillButton(
         PillKind.Sunny -> Sunny to Ink
         PillKind.Outline -> Color.White to Ink
         PillKind.Soft -> SoftViolet to VioletPressed
+        PillKind.OnViolet -> Color.Transparent to Color.White
     }
     Button(
         onClick = onClick,
@@ -63,7 +67,11 @@ fun PillButton(
             disabledContainerColor = container.copy(alpha = 0.5f),
             disabledContentColor = content.copy(alpha = 0.6f),
         ),
-        border = if (kind == PillKind.Outline) BorderStroke(1.dp, ChipBorder) else null,
+        border = when (kind) {
+            PillKind.Outline -> BorderStroke(1.dp, ChipBorder)
+            PillKind.OnViolet -> BorderStroke(1.dp, Color.White.copy(alpha = 0.55f))
+            else -> null
+        },
         contentPadding = PaddingValues(horizontal = 18.dp),
         elevation = null,
     ) {

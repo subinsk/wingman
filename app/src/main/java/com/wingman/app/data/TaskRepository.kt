@@ -12,11 +12,14 @@ import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.afterCompletion
 import com.wingman.app.domain.canComplete
+import com.wingman.app.domain.reminded
 import com.wingman.app.domain.reopened
+import com.wingman.app.domain.snoozed
 import com.wingman.app.domain.undoCompletion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
+import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -60,11 +63,18 @@ class TaskRepository @Inject constructor(
         return id
     }
 
-    /** Saves an edit. Keeps the stored createdAt; returns false if the task no longer exists. */
+    /**
+     * Saves an edit. Keeps the stored createdAt and reminder bookkeeping (the screen's copy may be older);
+     * returns false if the task no longer exists.
+     */
     suspend fun update(task: Task): Boolean {
         val saved = database.withTransaction {
             val existing = taskDao.get(task.id) ?: return@withTransaction null
-            task.copy(createdAt = existing.createdAt, updatedAt = clock.millis()).also {
+            task.copy(
+                createdAt = existing.createdAt,
+                lastRemindedAt = existing.lastRemindedAt,
+                updatedAt = clock.millis(),
+            ).also {
                 taskDao.update(it.toEntity())
             }
         } ?: return false
@@ -124,6 +134,34 @@ class TaskRepository @Inject constructor(
         } ?: return null
         notify(TaskChange.Saved(reopened))
         return reopened
+    }
+
+    /**
+     * Snoozes an open task until [until] (status SNOOZED); its reminders move there. Returns the saved task,
+     * or null if it's gone, finished, or [until] isn't in the future.
+     */
+    suspend fun snooze(id: Long, until: Instant): Task? {
+        val saved = database.withTransaction {
+            val task = taskDao.get(id)?.toDomain() ?: return@withTransaction null
+            task.snoozed(until, clock.instant())?.also { taskDao.update(it.toEntity()) }
+        } ?: return null
+        notify(TaskChange.Saved(saved))
+        return saved
+    }
+
+    /**
+     * Records that a reminder for the task was shown at [at]. A snooze that has ended goes back to ACTIVE
+     * (see [com.wingman.app.domain.reminded]). Listeners run so the next reminder gets armed. Null if the
+     * task is gone or finished.
+     */
+    suspend fun markReminded(id: Long, at: Instant): Task? {
+        val saved = database.withTransaction {
+            val task = taskDao.get(id)?.toDomain() ?: return@withTransaction null
+            if (task.status != TaskStatus.ACTIVE && task.status != TaskStatus.SNOOZED) return@withTransaction null
+            task.reminded(at).also { taskDao.update(it.toEntity()) }
+        } ?: return null
+        notify(TaskChange.Saved(saved))
+        return saved
     }
 
     suspend fun addAll(tasks: List<Task>) {

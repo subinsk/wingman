@@ -2,6 +2,7 @@ package com.wingman.app.ui.debug
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,7 +26,7 @@ import com.wingman.app.ui.components.WingmanTopBar
 import com.wingman.app.ui.theme.Ground
 import com.wingman.app.ui.theme.Muted
 
-/** Debug tools. M2 adds test reminders; M4 adds the AI backend, timings and action log. */
+/** Debug tools: sample data, reminder tests (M2); M4 adds the AI backend, timings and action log. */
 @Composable
 fun DebugScreen(
     onBack: () -> Unit,
@@ -82,7 +83,40 @@ fun DebugScreen(
             SectionCard(title = "Reminders") {
                 InfoRow("Exact alarms allowed", yesNo(state.device.exactAlarmsAllowed))
                 InfoRow("Notifications enabled", yesNo(state.device.notificationsEnabled))
-                Note("Test reminders arrive in M2.")
+                FlowRow(
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PillButton(text = "Test reminder in 1 minute", onClick = viewModel::testReminder, height = 44.dp)
+                    PillButton(
+                        text = "Fire now: top task",
+                        onClick = viewModel::fireTopNow,
+                        kind = PillKind.Outline,
+                        height = 44.dp,
+                    )
+                    PillButton(
+                        text = "Reschedule all",
+                        onClick = viewModel::rescheduleAll,
+                        kind = PillKind.Outline,
+                        height = 44.dp,
+                    )
+                    PillButton(
+                        text = "Run daily sweep",
+                        onClick = viewModel::runSweep,
+                        kind = PillKind.Outline,
+                        height = 44.dp,
+                    )
+                }
+                state.message?.let { Note(it) }
+            }
+
+            SectionCard(title = "Next reminders") {
+                if (state.planned.isEmpty()) Note("Nothing planned. Add a dated task.")
+                state.planned.forEach { row ->
+                    InfoRow(label = "${row.title} · ${row.slot}", value = row.time)
+                }
+                Note("From the same plan the alarms are armed with; catch-ups show as a minute from now.")
             }
 
             SectionCard(title = "AI") {

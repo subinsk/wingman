@@ -21,6 +21,11 @@ data class Task(
     val source: TaskSource = TaskSource.MANUAL,
     /** The original sentence, when the task came from the AI. */
     val sourceText: String? = null,
+    /**
+     * When a reminder notification for this task was last shown. Bookkeeping for the reminder plan
+     * (so a missed reminder is caught up once, not on every reschedule); it doesn't bump [updatedAt].
+     */
+    val lastRemindedAt: Long? = null,
 )
 
 /** One finished occurrence of a task. [dueAtThen] is the due time it was completed against. */

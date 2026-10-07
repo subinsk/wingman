@@ -1,10 +1,19 @@
 package com.wingman.app.ui.home
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,12 +33,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +66,7 @@ import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
 import com.wingman.app.ui.theme.OnVioletSoft
 import com.wingman.app.ui.theme.Overdue
+import com.wingman.app.ui.theme.SoftViolet
 import com.wingman.app.ui.theme.Sunny
 import com.wingman.app.ui.theme.Violet
 
@@ -69,6 +81,28 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     CompletionSnackbarEffect(viewModel.completed, snackbarHostState, viewModel::undo)
+    LaunchedEffect(viewModel.messages, snackbarHostState) {
+        viewModel.messages.collect { message ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    val context = LocalContext.current
+    val permissions = viewModel.permissions
+    val notificationPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.onResume()
+    }
+    val turnOnNotifications: () -> Unit = {
+        val activity = context.findActivity()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            activity != null && !permissions.shouldOpenSettingsInstead(activity)
+        ) {
+            permissions.markAskedForNotifications()
+            notificationPrompt.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            context.startActivitySafely(permissions.notificationSettingsIntent())
+        }
+    }
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
         onPauseOrDispose { }
@@ -99,7 +133,28 @@ fun HomeScreen(
                 .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            BriefingCard(state.briefing, onComplete = viewModel::complete)
+            // Only shown when something stops reminders from arriving; re-checked on every resume.
+            if (state.notificationsOff) {
+                NoticeCard(
+                    text = "Turn on notifications so I can actually remind you.",
+                    button = "Turn on",
+                    onClick = turnOnNotifications,
+                )
+            }
+            if (state.exactAlarmsOff) {
+                NoticeCard(
+                    text = "Exact alarms are off, so reminders can be up to 10 minutes late, or later while " +
+                        "the phone sleeps. Let me use them?",
+                    button = "Allow",
+                    onClick = { context.startActivitySafely(permissions.exactAlarmSettingsIntent()) },
+                )
+            }
+            BriefingCard(
+                state.briefing,
+                remindLabel = state.remindLabel,
+                onComplete = viewModel::complete,
+                onRemind = viewModel::remindTonight,
+            )
             // "Wingman noticed" is hidden until Gmail/SMS land (v3–v4).
             UpNextCard(tasks = state.upNext, onSeeAll = onSeeAll, onComplete = viewModel::complete)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,7 +193,12 @@ private fun HomeHeader(greeting: String, dateLabel: String, onOpenSettings: () -
 }
 
 @Composable
-private fun BriefingCard(lines: List<BriefingLine>, onComplete: (Long, Long) -> Unit) {
+private fun BriefingCard(
+    lines: List<BriefingLine>,
+    remindLabel: String,
+    onComplete: (Long, Long) -> Unit,
+    onRemind: (Long) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,14 +236,25 @@ private fun BriefingCard(lines: List<BriefingLine>, onComplete: (Long, Long) -> 
                     }
                 }
             }
-            // The one action that matters right now. "Remind me tonight" arrives with reminders (M2).
+            // The one action that matters right now, and a way to put it off until tonight.
             val top = lines.first()
-            PillButton(
-                text = "Mark done: ${top.title}",
-                onClick = { onComplete(top.taskId, top.updatedAt) },
-                kind = PillKind.Sunny,
-                height = 44.dp,
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PillButton(
+                    text = "Mark done: ${top.title}",
+                    onClick = { onComplete(top.taskId, top.updatedAt) },
+                    kind = PillKind.Sunny,
+                    height = 44.dp,
+                )
+                PillButton(
+                    text = remindLabel,
+                    onClick = { onRemind(top.taskId) },
+                    kind = PillKind.OnViolet,
+                    height = 44.dp,
+                )
+            }
         }
     }
 }
@@ -240,6 +311,49 @@ private fun UpNextRow(task: TaskRowUi, onComplete: () -> Unit) {
             text = task.label.text,
             style = MaterialTheme.typography.bodyMedium,
             color = if (task.label.isOverdue) Overdue else Muted,
+        )
+    }
+}
+
+/** A small soft-violet card with one action, for things that stop reminders from working. */
+@Composable
+private fun NoticeCard(text: String, button: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(SoftViolet)
+            .padding(start = 16.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Ink,
+            modifier = Modifier.weight(1f),
+        )
+        PillButton(text = button, onClick = onClick, height = 40.dp, textStyle = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
+/** Settings screens differ between Android builds; never crash over one that's missing. */
+private fun Context.startActivitySafely(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: android.content.ActivityNotFoundException) {
+        startActivity(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.parse("package:$packageName")),
         )
     }
 }

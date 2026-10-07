@@ -32,6 +32,8 @@ data class TaskEntity(
     val updatedAt: Long,
     val source: TaskSource,
     val sourceText: String?,
+    /** Added in version 2 (M2): when a reminder for this task was last shown. */
+    val lastRemindedAt: Long? = null,
 )
 
 /** One row per finished occurrence, so recurring tasks keep their history. */

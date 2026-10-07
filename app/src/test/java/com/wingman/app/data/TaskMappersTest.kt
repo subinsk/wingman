@@ -29,6 +29,7 @@ class TaskMappersTest {
             updatedAt = 1_790_500_000_000,
             source = TaskSource.AI,
             sourceText = "pay rent on the 5th every month",
+            lastRemindedAt = 1_790_600_000_000,
         )
         assertEquals(task, task.toEntity().toDomain())
     }

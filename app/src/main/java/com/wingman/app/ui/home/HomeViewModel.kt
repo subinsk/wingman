@@ -6,9 +6,11 @@ import com.wingman.app.ai.ModelFiles
 import com.wingman.app.data.CompletionUndo
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Priority
+import com.wingman.app.domain.Snooze
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.dueLabel
 import com.wingman.app.domain.effectiveDueAt
+import com.wingman.app.reminders.ReminderPermissions
 import com.wingman.app.ui.tasks.CompletedEvent
 import com.wingman.app.ui.tasks.TaskCompleter
 import com.wingman.app.ui.tasks.TaskRowUi
@@ -43,17 +45,24 @@ data class HomeUiState(
     /** Tasks 4–6 by priority score. */
     val upNext: List<TaskRowUi> = emptyList(),
     val aiReady: Boolean = false,
+    /** "Remind me tonight", or "Remind me tomorrow" once it's 8 PM. */
+    val remindLabel: String = "Remind me tonight",
+    /** Notifications are off: show the card that turns them on. */
+    val notificationsOff: Boolean = false,
+    /** Exact alarms aren't allowed (Android 12 only, in practice): show the card that allows them. */
+    val exactAlarmsOff: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    repository: TaskRepository,
+    private val repository: TaskRepository,
     private val completer: TaskCompleter,
     private val modelFiles: ModelFiles,
+    val permissions: ReminderPermissions,
     private val clock: Clock,
 ) : ViewModel() {
 
-    // Bumped on every resume so the greeting, date and model status never go stale.
+    // Bumped on every resume so the greeting, date, model status and permission cards never go stale.
     private val resumeTick = MutableStateFlow(0)
 
     val uiState: StateFlow<HomeUiState> =
@@ -74,6 +83,19 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { completer.undo(undo) }
     }
 
+    private val _messages = Channel<String>(Channel.BUFFERED)
+
+    /** One-line confirmations for the snackbar ("Okay, I'll nudge you at 8 PM."). */
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    /** "Remind me tonight": snoozes the task to 8 PM today, or tomorrow 9 AM once it's past 8 PM. */
+    fun remindTonight(taskId: Long) {
+        val target = Snooze.tonight(clock.instant(), ZoneId.systemDefault())
+        viewModelScope.launch {
+            if (repository.snooze(taskId, target.at) != null) _messages.send(target.confirmation)
+        }
+    }
+
     private fun buildState(tasks: List<Task>): HomeUiState {
         val zone = ZoneId.systemDefault()
         val instant = clock.instant()
@@ -85,6 +107,9 @@ class HomeViewModel @Inject constructor(
             briefing = sorted.take(BRIEFING_SIZE).map { it.toBriefingLine(instant, zone) },
             upNext = sorted.drop(BRIEFING_SIZE).take(UP_NEXT_SIZE).map { it.toRowUi(instant, zone) },
             aiReady = modelFiles.isImported(),
+            remindLabel = Snooze.tonight(instant, zone).label,
+            notificationsOff = !permissions.notificationsEnabled(),
+            exactAlarmsOff = !permissions.exactAlarmsAllowed(),
         )
     }
 
