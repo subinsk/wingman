@@ -90,15 +90,20 @@ internal object ReminderIntents {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
         )
 
-    /** Opens the app on the task's edit screen (cold or warm start; MainActivity is singleTop). */
-    fun openTask(context: Context, taskId: Long): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
+    /**
+     * Opens the app on the task's edit screen (cold or warm start; MainActivity is singleTop). Also used by
+     * the widget's rows, which wrap it in their own PendingIntent.
+     */
+    fun openTaskIntent(context: Context, taskId: Long): Intent =
+        Intent(context, MainActivity::class.java)
             .setAction(ACTION_OPEN_TASK)
             .setData(Uri.parse("wingman://task/$taskId"))
             .putExtra(EXTRA_TASK_ID, taskId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        return PendingIntent.getActivity(context, 0, intent, FLAGS)
-    }
+
+    /** [openTaskIntent] for a notification tap. */
+    fun openTask(context: Context, taskId: Long): PendingIntent =
+        PendingIntent.getActivity(context, 0, openTaskIntent(context, taskId), FLAGS)
 
     /**
      * The task id from an [openTask] intent, or null for any other intent. Relaunching from Recents replays

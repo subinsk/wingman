@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget. Starts at 4×3 cells, resizable down to 4×2 and up. The minimum height (114dp) is the
+     one-row layout (WidgetLayout.heightFor(1)).
+     updatePeriodMillis is 0: the app pushes every update (task changes, midnight, time changes).
+     previewImage is for Android 12–14; Android 15+ shows the generated preview (WidgetPreviews). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="250dp"
+    android:minHeight="114dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="114dp"
+    android:previewImage="@drawable/widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

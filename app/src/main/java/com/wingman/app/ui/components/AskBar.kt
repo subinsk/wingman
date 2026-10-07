@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -50,7 +52,8 @@ const val NO_MODEL_PLACEHOLDER = "Import model to enable AI"
 
 /**
  * The chat-style input bar pinned to the bottom of Home and Chat.
- * The mic button from the mockups is hidden until voice input lands (v2).
+ * The mic button from the mockups is hidden until voice input lands (v2). [focusRequester] lets a screen focus
+ * the field (Chat does when opened from the widget's "+").
  */
 @Composable
 fun AskBar(
@@ -60,6 +63,7 @@ fun AskBar(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     placeholder: String = ASK_PLACEHOLDER,
+    focusRequester: FocusRequester? = null,
 ) {
     val canSend = enabled && value.isNotBlank()
     AskBarFrame(modifier) {
@@ -72,7 +76,9 @@ fun AskBar(
             cursorBrush = SolidColor(Violet),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
             decorationBox = { innerTextField ->
                 FieldShell {
                     if (value.isEmpty()) {

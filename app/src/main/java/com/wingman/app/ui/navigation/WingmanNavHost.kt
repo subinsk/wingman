@@ -2,6 +2,9 @@ package com.wingman.app.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -16,31 +19,39 @@ import com.wingman.app.ui.tasks.TaskEditScreen
 import com.wingman.app.ui.tasks.TaskListScreen
 
 /**
- * [openTaskId] is a task a reminder notification asked to open; the host navigates to its edit screen and
- * calls [onTaskOpened].
+ * [launchRequest] is a screen a notification or the widget asked for; the host navigates there and calls
+ * [onLaunchHandled].
  */
 @Composable
 fun WingmanNavHost(
     navController: NavHostController = rememberNavController(),
-    openTaskId: Long? = null,
-    onTaskOpened: () -> Unit = {},
+    launchRequest: LaunchRequest? = null,
+    onLaunchHandled: () -> Unit = {},
 ) {
     val back: () -> Unit = { navController.popBackStack() }
 
     NavHost(navController = navController, startDestination = HomeRoute) {
         composable<HomeRoute> {
             HomeScreen(
-                onOpenChat = { navController.navigate(ChatRoute) },
+                onOpenChat = { navController.navigate(ChatRoute()) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onSeeAll = { navController.navigate(TaskListRoute) },
                 onAddTask = { navController.navigate(TaskEditRoute()) },
             )
         }
-        composable<ChatRoute> {
+        composable<ChatRoute> { entry ->
+            // A focus request belongs to this back-stack entry (its SavedStateHandle), so another Chat further
+            // down the stack never takes it. Pending from the start when "+" opened this Chat; consumed once.
+            val handle = entry.savedStateHandle
+            val focusPending by remember(handle) {
+                handle.getStateFlow(FOCUS_PENDING, entry.toRoute<ChatRoute>().focusInput)
+            }.collectAsState()
             ChatScreen(
                 onBack = back,
                 onAddByHand = { navController.navigate(TaskEditRoute()) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
+                focusInput = focusPending,
+                onInputFocused = { handle[FOCUS_PENDING] = false },
             )
         }
         composable<TaskListRoute> {
@@ -64,16 +75,29 @@ fun WingmanNavHost(
         }
     }
 
-    // After the NavHost so the graph is set; works for a cold start and for onNewIntent. If that task's edit
-    // screen is already on top, stay there instead of stacking a second one. (Not launchSingleTop: with
+    // After the NavHost so the graph is set; works for a cold start and for onNewIntent. If the screen asked
+    // for is already on top, stay there instead of stacking a second one. (Not launchSingleTop: with
     // type-safe routes it would reuse the top entry, and its ViewModel, for a different task id.)
-    LaunchedEffect(openTaskId) {
-        if (openTaskId != null) {
-            val top = navController.currentBackStackEntry
-            val alreadyOpen = top?.destination?.hasRoute<TaskEditRoute>() == true &&
-                top.toRoute<TaskEditRoute>().taskId == openTaskId
-            if (!alreadyOpen) navController.navigate(TaskEditRoute(openTaskId))
-            onTaskOpened()
+    LaunchedEffect(launchRequest) {
+        val top = navController.currentBackStackEntry
+        when (launchRequest) {
+            null -> return@LaunchedEffect
+            is LaunchRequest.OpenTask -> {
+                val alreadyOpen = top?.destination?.hasRoute<TaskEditRoute>() == true &&
+                    top.toRoute<TaskEditRoute>().taskId == launchRequest.taskId
+                if (!alreadyOpen) navController.navigate(TaskEditRoute(launchRequest.taskId))
+            }
+            LaunchRequest.QuickAdd -> {
+                if (top?.destination?.hasRoute<ChatRoute>() == true) {
+                    top.savedStateHandle[FOCUS_PENDING] = true
+                } else {
+                    navController.navigate(ChatRoute(focusInput = true))
+                }
+            }
         }
+        onLaunchHandled()
     }
 }
+
+/** A Chat entry's SavedStateHandle key: the widget's "+" asked it to focus the input bar. */
+private const val FOCUS_PENDING = "focusInputPending"

@@ -10,6 +10,9 @@ Decisions made while building, and things to do by hand on the phone.
 - **M2 (reminders)** — done: exact alarms per task and slot, two notification channels with Done / Snooze 1h /
   Tomorrow 9 AM, tap-to-open, boot/time/timezone/update rescheduling, daily WorkManager sweep, permission
   cards on Home, "Remind me tonight", Debug reminder tools. Checked on the emulator (screen off, Doze, reboot).
+- **M3 (widget)** — done: Glance widget with the top 5 by priority, tap-to-complete rings, tap a title to open
+  the task, "+" to Chat with the input focused, refresh on every write, app start, time/zone changes, midnight
+  and when a task turns overdue.
 
 ## Decisions
 
@@ -237,6 +240,102 @@ Decisions made while building, and things to do by hand on the phone.
   - Two reminders within a minute were grouped under one summary.
   - Killing the process caused no full reschedule on restart; a force-stop did.
 
+## M3 decisions
+
+- **Content** (`domain/WidgetSummary.kt`, pure, unit tested): the top 5 open tasks by `Priority.sort`, each with
+  the shared `DueLabel` text ("Overdue 2d", "Today 6 PM", "In 3 days", "Fri 16 Oct"; nothing for undated
+  tasks). The mockup's bare "Fri"/"Sun" aren't used: "In N days" covers 2–6 days and a bare weekday further out
+  would be ambiguous. Tones: **overdue** (red ring and label), **soon** = due today or tomorrow (violet ring,
+  #4429B8 label, medium weight), **later** = anything else (#A99FD6 ring, muted regular label). A pending snooze
+  counts at its snooze time, as everywhere else.
+- **Status line:** "N things need you" counts overdue + due today across *all* open tasks (not just the five
+  shown); "1 thing needs you"; "All clear today" for none. Empty state: "Nothing on your plate. Tap + to add
+  something."
+- **Layout** (`widget/WingmanWidget.kt`, `widget/WidgetLayout.kt`): white card, 28dp corners, padding 12/12/10/8,
+  44dp header (32dp avatar, "Wingman" bold 16sp, status 13sp muted, 44dp violet "+"), 44dp rows (20dp ring in a
+  44dp target, title 16sp medium, label 14sp). `SizeMode.Responsive` with one breakpoint per row count
+  (114/158/202/246/290dp tall), so a short widget shows 1–4 rows instead of clipping. System fonts: Glance can't
+  use the bundled ones; bold stands in for Bricolage 700, medium for Figtree 600. Light palette only (M5).
+- **"+" instead of the mockup's mic** (spec v1). It opens `ChatRoute(focusInput = true)`: Chat focuses the input
+  bar and shows the keyboard. If Chat is already on top, that entry is asked to focus instead of stacking a
+  second Chat. The request lives in the entry's `SavedStateHandle` (seeded from the route, cleared once
+  handled), so an older Chat further down the stack never takes it, and returning to a Chat doesn't refocus it. **Without an imported model the bar is disabled and can't take focus**, so "+" lands on Chat's
+  "I need my brain first" message with **Add by hand**. That goes away once M4 imports the model.
+- **Taps:** the ring is `actionRunCallback<CompleteTaskAction>` (Glance's callback receiver, no session needed)
+  carrying the occurrence the row showed (`dueAt`). It's refused unless the task is still open on that
+  occurrence (`canCompleteFromWidget`, the same rule as M2's notification Done), so a double tap or a stale row
+  can't complete the next occurrence of a recurring task. Not an `updatedAt` check: a reminder firing can
+  bump `updatedAt` (it ends a snooze) without moving the task, and the ring shouldn't go dead until the widget
+  redraws. It then goes through `TaskCompleter` with the current `updatedAt` (in-flight guard). Reminders are
+  re-planned by the repository's listeners as for any completion. A refused tap still redraws the widget. No
+  Undo from the widget. Title and label together open the task through M2's `ReminderIntents.openTaskIntent`
+  (MainActivity → NavHost, same "already on top" check). The header opens the app.
+- **Refresh** (`widget/WidgetUpdater.kt`): a `TaskChangeListener` (bound in `WidgetModule`) that launches a
+  refresh without holding up the write (the Undo snackbar waits for listeners). Bursts fold together in a
+  `Coalescer` (a call returns once a run that *started after it* finishes; tested). A refresh bumps a `ticks`
+  flow and calls `updateAll`. Glance's `update` doesn't restart a running session, so the session's content
+  combines Room's open-task flow with `ticks` and recomputes "now" and the zone on each; a session that has
+  ended is restarted by `updateAll` and reads fresh. Nothing happens when no widget is placed. Receivers that
+  end with `goAsync` (reminder alarm, notification Done/Snooze, reschedule, ring tap, widget alarm) **await**
+  the refresh before finishing, since the process may be frozen right after; `updateAll` has then either
+  updated the running session or enqueued a new one with WorkManager. The reschedule receiver runs the
+  reschedule and the widget refresh side by side, each in its own try, so one failing can't skip the other.
+- **Time-based refresh**, two mechanisms, both re-armed by each widget session whenever their time changes and
+  after each run; the last widget removed cancels both:
+  - **Midnight** (`widget/WidgetRefreshWorker.kt`): one unique periodic work (`widget-refresh`, 24 h) pinned to
+    00:01 local with `DailyWork.enqueue(…, nextRunAt, UPDATE)`. WorkManager honours the override exactly only
+    before a periodic work's first run; after that the next run is at least 15 minutes after the last one.
+    That's fine for a run a day apart, but not for changes during the day.
+  - **During the day** (`widget/WidgetAlarm.kt`): a timed task's due time passing (it turns red) or a snooze
+    ending, +5 s (`nextLabelChange`). One **non-wakeup exact alarm** (`RTC`, our USE_EXACT_ALARM), replaced on
+    each re-arm, handled by `WidgetRefreshReceiver`. It fires on time while the phone is awake, and otherwise on
+    the next wake-up (when the widget can be seen), without waking it. Chosen over a one-time work request
+    (JobScheduler standby quotas, Doze) and inexact `set()` (can slip by up to 75 % of the lead time). Without
+    exact alarms (Android 12 only) it uses a 10-minute window.
+  - Also refreshed: on every process start (`WingmanApp`), and after the `RescheduleReceiver` broadcasts (boot,
+    time set, timezone and offset changes, package replaced), which re-arms both in the new zone. Reboot and
+    force-stop clear the alarm; those paths re-arm it.
+- **Hilt:** `WidgetEntryPoint` + `EntryPointAccessors.fromApplication` for the classes Glance instantiates.
+  `WidgetUpdater` depends only on the context (the repository depends on it); `WidgetData` reads the tasks.
+- **Images:** the only bitmap is `drawable-nodpi/widget_avatar.png`, 128 px with the 2dp sunny ring baked in
+  (32dp at 4×), passed as a resource so the launcher draws it and nothing counts against Android 17's
+  RemoteViews bitmap cap. Rings and "+" are vectors with fixed colors (no RemoteViews tinting).
+- **Metadata** (`res/xml/wingman_widget_info.xml`): label "Wingman", description "Your top five things, with a
+  tap to tick them off.", target 4×3 cells, min and min-resize 250×114dp (4×2; 114dp is the one-row layout, checked by a unit test), resizable both ways,
+  `updatePeriodMillis="0"`, Glance's loading layout as `initialLayout`. Previews: Android 15+ gets the
+  generated preview (`providePreview` with sample rows, published once per installed build by
+  `WidgetPreviews`, which the system rate-limits); Android 12–14 get `previewImage` (`widget_preview.png`).
+  No `previewLayout` (it would have to be hand-written RemoteViews XML).
+- **Receiver** `WingmanWidgetReceiver` is `exported="false"`. Checked: the picker lists it, it binds, and
+  APPWIDGET_UPDATE and MY_PACKAGE_REPLACED reach it (research open item 1, for this receiver).
+- **Force-stop (Android 15+):** the launcher greys the widget out (the app is "stopped" and its PendingIntents
+  are gone). One tap on it restarts the app's widget and it redraws; that's platform behaviour.
+- **Checked on the emulator (API 37, Pixel launcher):**
+  - Placed by dragging from the picker (`input draganddrop`); the default placement is 4×2 cells (about 204dp
+    tall), which shows 3 rows. The generated preview shows in the picker. `dumpsys appwidget`:
+    `views_bitmap_memory=0`.
+  - "Mark done" in the app: the widget had updated by the first UI dump after pressing Home (under 2 s).
+  - A widget ring: logged "completed" and the widget redrew within 2 s; Home in the app no longer listed the
+    task, and Debug → Next reminders no longer had its reminder.
+  - "+" with no model: Chat with "Add by hand". With a temporary 5-byte stand-in model file (removed
+    afterwards): Chat with the keyboard up, on a cold activity start, from Home, and with Chat already on top.
+  - Title tap opened the edit screen; a second tap on the same title didn't stack another one.
+  - Timezone change to Los Angeles and back: the labels and the status line changed within 5 s, and the next
+    run moved.
+  - Clock set to 23:59:40: `WidgetRefreshWorker` ran at 00:01:00 and "Tomorrow 9 AM" became "Today 9 AM". It
+    re-armed itself. Clock and auto time restored afterwards. (Before the review fix, the same job also carried
+    the changes during the day; that's now `WidgetAlarm`, see above.)
+  - A task due a minute later: the widget turned it red ("Overdue") when its due time passed.
+  - After the review fixes: notification **Done** from the shade redrew the widget within 2 s (the receiver
+    awaits the refresh). A timed task whose only reminder was an hour earlier turned red on time:
+    `WidgetRefreshReceiver` logged at 02:15:05 for a 02:15 due (clock moved forward for the test, then restored).
+    Chat A opened by "+", then Settings, then "+" again (Chat B), then back to A: A didn't take focus.
+  - Resizing wasn't tried: on this home screen a widget below blocks vertical resizing. The breakpoints are
+    unit tested, and the picker preview shows the 5-row layout.
+- **Dependency:** `androidx.glance:glance-appwidget` 1.2.0 only. `glance-material3` isn't needed while the
+  colors are fixed; M5's dark theme can use `androidx.glance.color.ColorProvider(day, night)` (in Glance core)
+  or add it then.
+
 ## Build machine setup
 
 1. Install Android Studio (it brings the SDK, adb and a JDK). In the SDK Manager, install
@@ -263,6 +362,15 @@ Decisions made while building, and things to do by hand on the phone.
 - Restart the phone and open Debug: "Next reminders" is unchanged, and they still fire.
 - If the phone ever shows the exact-alarms card (it shouldn't on Android 13+), tap **Allow**.
 - On a Pixel no battery settings are needed. On other brands, check that the app isn't "restricted".
+
+## On the phone (M3 check)
+
+- Long-press the home screen → **Widgets** → **Wingman** → drag it onto the home screen. Stretch it taller
+  for up to five rows.
+- Tick a ring on the widget: the task disappears from the widget, and from the app when you open it.
+- Complete something in the app: the widget follows within a few seconds.
+- Tap a title: that task opens. Tap **+**: Chat opens (with the keyboard up once the model is imported).
+- The next morning, check that "Tomorrow …" labels have become "Today …".
 
 ## On the phone (M1 check)
 

@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.wingman.app.domain.ReminderSlot
+import com.wingman.app.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** A reminder alarm went off. */
@@ -14,6 +18,7 @@ import javax.inject.Inject
 class ReminderReceiver : BroadcastReceiver() {
 
     @Inject lateinit var handler: ReminderHandler
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ReminderIntents.ACTION_ALARM) return
@@ -24,7 +29,14 @@ class ReminderReceiver : BroadcastReceiver() {
         val updatedAt = intent.getLongExtra(ReminderIntents.EXTRA_UPDATED_AT, ReminderIntents.NO_TIME)
         val dueAt = intent.getLongExtra(ReminderIntents.EXTRA_DUE_AT, ReminderIntents.NO_TIME)
             .takeIf { it != ReminderIntents.NO_TIME }
-        runAsync { handler.onAlarm(taskId, slot, updatedAt, dueAt) }
+        runAsync {
+            try {
+                handler.onAlarm(taskId, slot, updatedAt, dueAt)
+            } finally {
+                // Firing can end a snooze; redraw before goAsync finishes, or a frozen process could lose it.
+                widgetUpdater.refreshQuietly()
+            }
+        }
     }
 }
 
@@ -33,6 +45,7 @@ class ReminderReceiver : BroadcastReceiver() {
 class NotificationActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var handler: ReminderHandler
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
         val taskId = intent.getLongExtra(ReminderIntents.EXTRA_TASK_ID, 0L)
@@ -41,10 +54,19 @@ class NotificationActionReceiver : BroadcastReceiver() {
             .takeIf { it != ReminderIntents.NO_TIME }
         val action = intent.action
         Log.i(TAG, "Notification action $action for task $taskId")
-        when (action) {
-            ReminderIntents.ACTION_DONE -> runAsync { handler.done(taskId, shownDueAt) }
-            ReminderIntents.ACTION_SNOOZE_HOUR -> runAsync { handler.snoozeHour(taskId, shownDueAt) }
-            ReminderIntents.ACTION_TOMORROW -> runAsync { handler.snoozeTomorrow(taskId, shownDueAt) }
+        val work: suspend () -> Unit = when (action) {
+            ReminderIntents.ACTION_DONE -> { -> handler.done(taskId, shownDueAt) }
+            ReminderIntents.ACTION_SNOOZE_HOUR -> { -> handler.snoozeHour(taskId, shownDueAt) }
+            ReminderIntents.ACTION_TOMORROW -> { -> handler.snoozeTomorrow(taskId, shownDueAt) }
+            else -> return
+        }
+        runAsync {
+            try {
+                work()
+            } finally {
+                // The widget's change listener doesn't wait; finish the redraw before goAsync ends.
+                widgetUpdater.refreshQuietly()
+            }
         }
     }
 }
@@ -53,17 +75,34 @@ class NotificationActionReceiver : BroadcastReceiver() {
  * Re-arms every reminder when alarms were wiped or wall-clock times moved: boot, clock or timezone changes,
  * app updates, and exact-alarm permission being granted. LOCKED_BOOT_COMPLETED is deliberately not handled:
  * Room lives in credential-encrypted storage, so it can't be opened before the first unlock; reminders due
- * before then fire right after unlock (as catch-ups).
+ * before then fire right after unlock (as catch-ups). The widget is redrawn alongside, since its relative
+ * labels depend on the clock and zone as well.
  */
 @AndroidEntryPoint
 class RescheduleReceiver : BroadcastReceiver() {
 
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
         Log.i(TAG, "Rescheduling all reminders after ${intent.action}")
-        runAsync { scheduler.rescheduleAll() }
+        runAsync {
+            // Side by side, each on its own: a slow or failing reschedule can't skip the widget (its relative
+            // labels depend on the clock and zone too), and the other way round.
+            coroutineScope {
+                launch {
+                    try {
+                        scheduler.rescheduleAll()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Rescheduling after ${intent.action} failed", e)
+                    }
+                }
+                launch { widgetUpdater.refreshQuietly() }
+            }
+        }
     }
 
     private companion object {

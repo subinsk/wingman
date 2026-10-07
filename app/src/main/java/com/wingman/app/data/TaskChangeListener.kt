@@ -19,8 +19,8 @@ sealed interface TaskChange {
 
 /**
  * Hook for side effects of task changes, bound with `@Binds @IntoSet`: the reminder scheduler
- * (`reminders/ReminderModule`) and, from M3, the widget refresh. Listeners run on the caller's coroutine
- * after the database write, in no set order.
+ * (`reminders/ReminderModule`) and the widget refresh (`widget/WidgetModule`). Listeners run on the caller's
+ * coroutine after the database write, in no set order.
  */
 fun interface TaskChangeListener {
     suspend fun onTaskChanged(change: TaskChange)

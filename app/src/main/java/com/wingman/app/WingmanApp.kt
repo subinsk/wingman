@@ -7,6 +7,8 @@ import androidx.work.Configuration
 import com.wingman.app.reminders.ReminderNotifier
 import com.wingman.app.reminders.ReminderScheduler
 import com.wingman.app.reminders.ReminderSweepWorker
+import com.wingman.app.widget.WidgetPreviews
+import com.wingman.app.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +23,7 @@ class WingmanApp : Application(), Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var notifier: ReminderNotifier
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var widgetUpdater: WidgetUpdater
 
     // A failure in start-up work is logged, never rethrown: an uncaught exception here would crash the app
     // on every start.
@@ -41,5 +44,8 @@ class WingmanApp : Application(), Configuration.Provider {
         // an alarm or a notification button waking the process doesn't re-arm everything.
         appScope.launch { if (scheduler.alarmsMayBeMissing()) scheduler.rescheduleAll() }
         ReminderSweepWorker.schedule(this)
+        // Labels may have gone stale while the process was dead (a missed midnight run, a reboot).
+        widgetUpdater.requestRefresh()
+        appScope.launch { WidgetPreviews.publishIfNeeded(this@WingmanApp) }
     }
 }

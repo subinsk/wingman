@@ -14,14 +14,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -41,10 +47,28 @@ fun ChatScreen(
     onBack: () -> Unit,
     onAddByHand: () -> Unit,
     onOpenSettings: () -> Unit,
+    focusInput: Boolean = false,
+    onInputFocused: () -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val aiReady by viewModel.aiReady.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
+    val inputFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // [focusInput]: the widget's "+" asked for the input bar (it's per back-stack entry, see the NavHost).
+    // Consumed once handled (not before: consuming flips the key and would cancel this effect), so returning
+    // to this screen later doesn't focus it again. Without a model the bar is disabled and can't take focus;
+    // "Add by hand" is right there instead.
+    val currentOnInputFocused by rememberUpdatedState(onInputFocused)
+    LaunchedEffect(focusInput) {
+        if (!focusInput) return@LaunchedEffect
+        if (aiReady) {
+            withFrameNanos { } // the bottom bar is subcomposed at layout; let it attach first
+            inputFocus.requestFocus()
+            keyboard?.show()
+        }
+        currentOnInputFocused()
+    }
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
         onPauseOrDispose { }
@@ -67,6 +91,7 @@ fun ChatScreen(
                 onSend = { /* M4: parse the sentence and show the confirmation card. */ },
                 enabled = aiReady,
                 placeholder = if (aiReady) ASK_PLACEHOLDER else NO_MODEL_PLACEHOLDER,
+                focusRequester = inputFocus,
             )
         },
     ) { innerPadding ->
