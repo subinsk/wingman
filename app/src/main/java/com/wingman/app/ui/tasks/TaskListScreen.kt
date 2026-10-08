@@ -265,6 +265,15 @@ private fun TaskRow(
             row.repeat?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2)
             }
+            row.place?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    maxLines = if (large) 4 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (large) DueText(row)
         }
         if (!large) DueText(row)

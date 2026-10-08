@@ -50,13 +50,27 @@ class GeofencesTest {
             placed(6, dueAt = 1, status = TaskStatus.DONE),
             Task(id = 7, title = "no place", dueAt = 0, createdAt = 1, updatedAt = 1),
         )
-        assertEquals(listOf(5L, 3L, 1L, 4L, 2L), selectFences(tasks).map { it.taskId })
-        assertEquals(listOf(5L, 3L), selectFences(tasks, limit = 2).map { it.taskId })
+        assertEquals(listOf(5L, 3L, 1L, 4L, 2L), selectFences(tasks, now = 10).map { it.taskId })
+        assertEquals(listOf(5L, 3L), selectFences(tasks, now = 10, limit = 2).map { it.taskId })
         val many = (1L..150L).map { placed(it, dueAt = 1_000 - it) }
-        val kept = selectFences(many)
+        val kept = selectFences(many, now = 0)
         assertEquals(MAX_GEOFENCES, kept.size)
         assertEquals(150L, kept.first().taskId)
         assertFalse(kept.any { it.taskId <= 50 })
+    }
+
+    @Test
+    fun `an elapsed snooze no longer counts as the due time`() {
+        // An undated task snoozed until 50: first while the snooze is ahead, back among the undated ones after.
+        val snoozed = placed(1, status = TaskStatus.SNOOZED, snoozedUntil = 50, updatedAt = 1)
+        val dated = placed(2, dueAt = 500)
+        val newerUndated = placed(3, updatedAt = 40)
+        assertEquals(listOf(1L, 2L, 3L), selectFences(listOf(snoozed, dated, newerUndated), now = 10).map { it.taskId })
+        assertEquals(listOf(2L, 3L, 1L), selectFences(listOf(snoozed, dated, newerUndated), now = 60).map { it.taskId })
+        assertEquals(50L, snoozed.fenceDue(now = 10))
+        assertNull(snoozed.fenceDue(now = 50))
+        // A dated task whose snooze ended counts at its due time.
+        assertEquals(900L, placed(4, dueAt = 900, status = TaskStatus.SNOOZED, snoozedUntil = 50).fenceDue(now = 60))
     }
 
     @Test

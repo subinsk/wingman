@@ -6,7 +6,11 @@ import com.wingman.app.ai.MAX_INPUT_CHARS
 import com.wingman.app.ai.ParseContext
 import com.wingman.app.ai.ParseOutcome
 import com.wingman.app.ai.Prompt
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** Nothing usable came back: silence, or the model said it heard nothing. [message] is plain enough to show. */
 class NoSpeechException : Exception("I didn't catch anything. Try again a little closer to the mic.")
@@ -38,7 +42,8 @@ class VoiceParser @Inject constructor(
             "expected 16 kHz mono 16-bit audio, got ${info.sampleRate} Hz × ${info.channels}, ${info.bitsPerSample}-bit"
         }
         require(info.durationMs <= MAX_CLIP_MS + CLIP_SLACK_MS) { "clip too long (${info.durationMs} ms)" }
-        if (info.dataBytes == 0) throw NoSpeechException()
+        // On silence the model makes things up (E2B: "Okay, I'm ready.", E4B: "buy milk"), so it never hears it.
+        if (info.dataBytes == 0 || isSilent(wav, info)) throw NoSpeechException()
         val reply = engine.generateAudio(TRANSCRIBE_PROMPT, wav)
         return cleanTranscript(reply) ?: throw NoSpeechException()
     }
@@ -54,13 +59,15 @@ class VoiceParser @Inject constructor(
 
         /**
          * Short on purpose. Hinglish is asked for in Latin letters because the text pipeline's hints and guards
-         * match Latin script ("bijli ka bill bhar diya"), not Devanagari.
+         * match Latin script ("bijli ka bill bhar diya"), not Devanagari. Digits because the v4 date grammar reads
+         * "5th", not "the fifth" (laptop check: "pay rent on the fifth" failed with both models). The model never
+         * returns an empty reply, so no speech gets an explicit token, which [cleanTranscript] drops.
          */
         val TRANSCRIBE_PROMPT = Prompt(
             system = "You transcribe short voice notes for a to-do app.",
             user = "Transcribe exactly what is said in this audio. Reply with the words only: no quotes, no labels, " +
-                "no comments. If Hindi or Hinglish is spoken, write it in Latin letters. If nothing is said, reply " +
-                "with nothing.",
+                "no comments. Write numbers, dates and times in digits, like 5th, 12th, 6 pm. If Hindi or Hinglish " +
+                "is spoken, write it in Latin letters. If no words are spoken, reply exactly: NO_SPEECH",
         )
     }
 }
@@ -70,10 +77,17 @@ private val LABEL_LINE = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val NO_SPEECH = Regex(
-    """^(?:no speech(?: detected)?|silence|inaudible|no audio|nothing|""" +
+    """^(?:no[ _]speech(?: detected)?|silence|inaudible|no audio|nothing|none|""" +
+        // Assistant-style acknowledgements the model gives a silent clip.
+        """(?:(?:okay|ok|sure)[,.!]?\s*)?(?:i['’]?m ready|i['’]?m listening|go ahead)|""" +
+        """please (?:provide|share|play|send) the audio|""" +
         """(?:there is|there's) no (?:speech|audio)(?: in (?:the|this) audio)?|the audio is (?:silent|empty))$""",
     RegexOption.IGNORE_CASE,
 )
+
+/** "6 p.m." / "7:30 A.M." → "6 pm" / "7:30 am" (the v4 time grammar reads am/pm). Only right after a digit, so
+ *  initials ("A. Mehta") are left alone. */
+private val DOTTED_MERIDIEM = Regex("""(\d)\s?([AaPp])\.\s?[Mm]\.?(?![A-Za-z])""")
 private val BRACKETED = Regex("""^[\[(<{].*[\])>}]$""")
 private val QUOTES = "\"'“”‘’`"
 
@@ -90,6 +104,7 @@ fun cleanTranscript(reply: String, maxChars: Int = MAX_INPUT_CHARS): String? {
     text = text.trim()
     text = LABEL_LINE.replace(text, "")
     text = text.replace(Regex("""\s+"""), " ").trim()
+    text = DOTTED_MERIDIEM.replace(text) { "${it.groupValues[1]} ${it.groupValues[2].lowercase()}m" }
     while (text.length >= 2 && text.first() in QUOTES && text.last() in QUOTES) {
         text = text.substring(1, text.length - 1).trim()
     }
@@ -100,4 +115,23 @@ fun cleanTranscript(reply: String, maxChars: Int = MAX_INPUT_CHARS): String? {
     val cut = text.substring(0, maxChars)
     val space = cut.lastIndexOf(' ')
     return (if (space >= maxChars * 3 / 4) cut.substring(0, space) else cut).trimEnd()
+}
+
+/**
+ * Whether a clip ([wav], the canonical header [WavInfo] checked) is too quiet to hold speech: its loudest sample is
+ * under [peakFloor] (about 1.5 % of full scale) or its RMS under [rmsFloor] (about 0.3 %). Such clips never go to
+ * the model, which invents text for silence.
+ */
+internal fun isSilent(wav: ByteArray, info: WavInfo, peakFloor: Int = 500, rmsFloor: Double = 100.0): Boolean {
+    val buffer = ByteBuffer.wrap(wav, WavWriter.HEADER_BYTES, info.dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+    var peak = 0
+    var sumSquares = 0.0
+    var count = 0
+    while (buffer.remaining() >= 2) {
+        val sample = buffer.short.toInt()
+        peak = maxOf(peak, abs(sample))
+        sumSquares += sample.toDouble() * sample
+        count++
+    }
+    return count == 0 || peak < peakFloor || sqrt(sumSquares / count) < rmsFloor
 }

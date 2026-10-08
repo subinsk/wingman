@@ -34,11 +34,19 @@ interface SuggestionDao {
     @Query("UPDATE suggestions SET status = 'ADDED', taskId = NULL WHERE id = :id AND status = 'NEW'")
     suspend fun claim(id: Long): Int
 
+    /**
+     * Backup *replace*: the restored tasks reuse ids for other tasks, so every link from a suggestion to a task is
+     * dropped (the suggestion keeps its status; it just no longer points at a task). No foreign key does this.
+     */
+    @Query("UPDATE suggestions SET taskId = NULL WHERE taskId IS NOT NULL")
+    suspend fun unlinkAllTasks(): Int
+
     @Query("UPDATE suggestions SET taskId = :taskId WHERE id = :id")
     suspend fun setTask(id: Long, taskId: Long)
 
-    @Query("UPDATE suggestions SET status = :status, taskId = :taskId WHERE id = :id")
-    suspend fun setStatus(id: Long, status: String, taskId: Long?)
+    /** The form path's claim: ADDED with [taskId], only if still NEW. 0 if it was already added or dismissed. */
+    @Query("UPDATE suggestions SET status = 'ADDED', taskId = :taskId WHERE id = :id AND status = 'NEW'")
+    suspend fun claimForTask(id: Long, taskId: Long): Int
 
     /** Dismiss, only if it's still NEW. */
     @Query("UPDATE suggestions SET status = 'DISMISSED' WHERE id = :id AND status = 'NEW'")
@@ -51,6 +59,10 @@ interface SuggestionDao {
     /** New suggestions whose due time fell before [before]: the moment has passed, they go quietly. */
     @Query("DELETE FROM suggestions WHERE status = 'NEW' AND dueAt IS NOT NULL AND dueAt < :before")
     suspend fun deleteExpired(before: Long): Int
+
+    /** Undated NEW suggestions first seen before [before] ("LIC premium due"): stale, and they'd block next month's. */
+    @Query("DELETE FROM suggestions WHERE status = 'NEW' AND dueAt IS NULL AND createdAt < :before")
+    suspend fun deleteStaleUndated(before: Long): Int
 
     /**
      * Calendar rescans: NEW calendar suggestions due in [from, to) whose event instance wasn't seen this time (moved

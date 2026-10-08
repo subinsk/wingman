@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -146,12 +147,13 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
 
     /**
      * v3: a location reminder ("You're at DMart" / "Buy milk. Tick it off while you're there."), on the urgent
-     * channel (it's only useful right now), with the reminder's Done / Snooze 1h / Tomorrow 9 AM buttons. It's the
-     * task's one notification (same tag and id), so the buttons clear it as they do a time reminder. False if
-     * notifications are blocked.
+     * channel (it's only useful right now), with **Done**, **Next visit** ([nextVisit]: just clears it, the fence fires
+     * again next time) and **Tomorrow 9 AM** (a snooze; an undated task gets an alarm at the snooze time). No "Snooze
+     * 1h": an hour later you're rarely still there. It's the task's one notification (same tag and id), so the buttons
+     * clear it as they do a time reminder. False if notifications are blocked.
      */
     @SuppressLint("MissingPermission") // hasPostPermission() is checked first.
-    fun showLocation(task: Task, trigger: LocationTrigger, now: Instant): Boolean {
+    fun showLocation(task: Task, trigger: LocationTrigger, now: Instant, nextVisit: PendingIntent): Boolean {
         if (!canPost() || !hasPostPermission()) return false
         val copy = locationReminderCopy(task, trigger)
         val notification = NotificationCompat.Builder(context, CHANNEL_URGENT)
@@ -168,10 +170,7 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
             .setAutoCancel(true)
             .setContentIntent(ReminderIntents.openTask(context, task.id))
             .addAction(0, "Done", ReminderIntents.action(context, task.id, ReminderIntents.ACTION_DONE, task.dueAt))
-            .addAction(
-                0, "Snooze 1h",
-                ReminderIntents.action(context, task.id, ReminderIntents.ACTION_SNOOZE_HOUR, task.dueAt),
-            )
+            .addAction(0, "Next visit", nextVisit)
             .addAction(
                 0, "Tomorrow 9 AM",
                 ReminderIntents.action(context, task.id, ReminderIntents.ACTION_TOMORROW, task.dueAt),

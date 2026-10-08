@@ -28,6 +28,9 @@ class PaletteTest {
         "white on danger" to (Palette.WHITE to s.danger),
         "snackbar text" to (s.onSnackbar to s.snackbar),
         "snackbar action (sunny)" to (s.sunny to s.snackbar),
+        // Material's text buttons and selected days at night: the accent on the card, ink on the accent.
+        "text button on card" to ((if (s.isDark) s.accent else s.violet) to s.card),
+        "on primary (selected day)" to ((if (s.isDark) Palette.INK else Palette.WHITE) to s.accent),
     )
 
     @Test

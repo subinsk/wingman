@@ -54,58 +54,67 @@ class GmailSyncWorker @AssistedInject constructor(
         // The daily run and "Sync now" can overlap: the second one has nothing to add.
         if (!RUN_LOCK.tryLock()) return Result.success()
         try {
-            return sync(email, snapshot.lastSyncAt.takeIf { it > 0 })
+            return sync(email, snapshot.cursor)
         } finally {
             RUN_LOCK.unlock()
         }
     }
 
-    private suspend fun sync(email: String, lastSyncAt: Long?): Result {
+    private suspend fun sync(email: String, cursor: SyncCursor): Result {
         val client = GmailClient(UrlConnectionTransport(), AuthTokenSource(auth, email))
         val sink = SuggestionSink { key, candidate, text, origin, zone ->
             suggestions.offer(SuggestionSource.GMAIL, key, candidate, text, origin, zone)
         }
         return try {
-            val outcome = GmailSyncRun(client, sink, clock).run(lastSyncAt) { isStopped }
-            val status = if (outcome.completed) SyncStatus.OK else SyncStatus.PARTIAL
+            val outcome = GmailSyncRun(client, sink, clock).run(cursor) { isStopped }
+            val status = when {
+                outcome.aborted -> SyncStatus.FAILED
+                outcome.completed -> SyncStatus.OK
+                else -> SyncStatus.PARTIAL
+            }
             val note = when {
+                outcome.aborted -> "Couldn't reach Gmail; I'll try again later"
                 outcome.errors > 0 -> "${outcome.errors} of ${outcome.listed} emails didn't load; I'll retry them next time"
                 !outcome.completed -> "Stopped early; I'll pick up from here next time"
+                outcome.backfillLeft -> "Lots of mail; I'll read the older ones on the next runs"
                 else -> null
             }
+            // The cursor is right as returned: it only moved for what was read completely.
             prefs.recordRun(
                 SyncSummary(clock.millis(), status, outcome.added, outcome.read, outcome.errors, note),
-                SyncWindow.nextWatermark(outcome.startedAt, outcome.completed, previous = null),
+                cursor = outcome.cursor,
+                completedAt = if (outcome.completed) clock.millis() else null,
             )
             Log.i(
                 TAG,
                 "Gmail sync $status: after=${outcome.afterEpochSeconds} listed=${outcome.listed} read=${outcome.read} " +
-                    "skipped=${outcome.skipped} candidates=${outcome.candidates} added=${outcome.added} " +
-                    "errors=${outcome.errors} capped=${outcome.capped}",
+                    "skipped=${outcome.skipped} malformed=${outcome.malformed} candidates=${outcome.candidates} " +
+                    "added=${outcome.added} errors=${outcome.errors} capped=${outcome.capped} " +
+                    "backfillLeft=${outcome.backfillLeft} aborted=${outcome.aborted}",
             )
-            Result.success()
+            if (outcome.aborted && runAttemptCount < MAX_ATTEMPTS - 1) Result.retry() else Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: ReconsentNeededException) {
             Log.i(TAG, "Gmail sync stopped: consent needed")
             prefs.setNeedsReconsent(true)
-            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.NEEDS_SIGN_IN, 0, 0, 0, "Sign in again to keep Gmail sync going"), null)
+            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.NEEDS_SIGN_IN, 0, 0, 0, "Sign in again to keep Gmail sync going"))
             notifier.showReconsent()
             Result.success()
         } catch (e: AuthUnavailableException) {
             Log.w(TAG, "Gmail sync stopped: ${e.failure}")
             if (e.failure == AuthFailure.NOT_CONFIGURED) prefs.setNotConfigured(true)
-            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, describe(e.failure)), null)
+            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, describe(e.failure)))
             Result.success()
         } catch (e: IOException) {
             val reason = (e as? GmailHttpException)?.let { "Gmail said ${it.code}${it.reason?.let { r -> " ($r)" } ?: ""}" }
                 ?: "Couldn't reach Gmail"
             Log.w(TAG, "Gmail sync failed (attempt ${runAttemptCount + 1}): $reason")
-            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, reason), null)
+            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, reason))
             if (runAttemptCount < MAX_ATTEMPTS - 1) Result.retry() else Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Gmail sync failed: ${e.javaClass.simpleName}")
-            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, "Something went wrong on my side"), null)
+            prefs.recordRun(SyncSummary(clock.millis(), SyncStatus.FAILED, 0, 0, 1, "Something went wrong on my side"))
             Result.failure()
         }
     }

@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import com.wingman.app.ui.motion.LocalReduceMotion
 import com.wingman.app.ui.motion.rememberReduceMotion
 
@@ -15,8 +16,10 @@ import com.wingman.app.ui.motion.rememberReduceMotion
 private fun materialScheme(c: WingmanColors): ColorScheme {
     val base = if (c.isDark) darkColorScheme() else lightColorScheme()
     return base.copy(
-        primary = c.violet,
-        onPrimary = c.onViolet,
+        // Material uses `primary` for text buttons, pickers' selected days and the default progress colour. At night
+        // the brand violet is too dark against the deep-ink cards (2.4:1), so it's the light accent with ink on it.
+        primary = if (c.isDark) c.accent else c.violet,
+        onPrimary = if (c.isDark) Color(Palette.INK) else c.onViolet,
         primaryContainer = c.softViolet,
         onPrimaryContainer = c.violetText,
         // Pickers draw selected days and the clock hand in `primary`; text buttons use it for their label.
@@ -49,7 +52,7 @@ private fun materialScheme(c: WingmanColors): ColorScheme {
         outlineVariant = c.hairline,
         error = c.overdue,
         onError = c.ground,
-        scrim = androidx.compose.ui.graphics.Color.Black,
+        scrim = Color.Black,
     )
 }
 

@@ -1,6 +1,7 @@
 package com.wingman.app.ai.embed
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import android.os.BatteryManager
 import android.util.Log
 import androidx.hilt.work.HiltWorker
@@ -14,6 +15,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.wingman.app.ai.AiUnavailableException
@@ -101,12 +103,20 @@ class EmbeddingIndexer @Inject constructor(
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.KEEP, daily)
     }
 
-    /** Asks for an index run a few seconds from now (repeated asks before it starts are one run). */
+    /**
+     * Asks for an index run a few seconds from now. Blocking (reads WorkManager's state): call it off the main
+     * thread. If a run is already waiting to start, it will see this change too, so nothing is added; if one is
+     * running, a run is appended after it (APPEND_OR_REPLACE), so a change made during a run isn't lost.
+     */
     fun requestIndex() {
+        val workManager = WorkManager.getInstance(context)
+        val waiting = runCatching { workManager.getWorkInfosForUniqueWork(NOW).get() }.getOrNull().orEmpty()
+            .any { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+        if (waiting) return
         val request = OneTimeWorkRequestBuilder<EmbeddingIndexWorker>()
             .setInitialDelay(DEBOUNCE_SECONDS, TimeUnit.SECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     /** Foreground (the app is visible) or charging: the only times indexing runs. */
@@ -133,20 +143,30 @@ class EmbeddingIndexer @Inject constructor(
                 plan.delete.forEach { embeddingDao.delete(it) }
                 if (plan.embed.isEmpty()) return@withLock total
                 for (batch in plan.embed.chunked(BATCH)) {
-                    val vectors = manager.embed(batch.map { texts.getValue(it) })
-                    batch.zip(vectors).forEach { (id, vector) ->
-                        embeddingDao.upsert(
-                            EmbeddingEntity(
-                                taskId = id,
-                                model = manager.modelTag,
-                                textHash = EmbeddingText.hash(texts.getValue(id)),
-                                dim = vector.size,
-                                vector = Vectors.toBytes(vector),
-                                updatedAt = clock.millis(),
-                            ),
-                        )
+                    val vectors = manager.embedEach(batch.map { texts.getValue(it) })
+                    // Every text failing is the engine, not the texts: stop and let a later run try again.
+                    if (batch.size > 1 && vectors.all { it == null }) {
+                        throw AiUnavailableException("the embedding model failed on every text")
                     }
-                    total += batch.size
+                    batch.zip(vectors).forEach { (id, vector) ->
+                        // A text the engine refused is stored as a skip (its hash, no vector): it isn't retried until
+                        // its text changes, and search ignores it.
+                        val row = EmbeddingEntity(
+                            taskId = id,
+                            model = manager.modelTag,
+                            textHash = EmbeddingText.hash(texts.getValue(id)),
+                            dim = vector?.size ?: 0,
+                            vector = vector?.let(Vectors::toBytes) ?: ByteArray(0),
+                            updatedAt = clock.millis(),
+                        )
+                        try {
+                            embeddingDao.upsert(row)
+                            if (vector != null) total++
+                        } catch (e: SQLiteConstraintException) {
+                            // The task was deleted meanwhile (foreign key): nothing to index.
+                            Log.i(TAG, "Task $id went while it was being indexed")
+                        }
+                    }
                 }
             }
             total

@@ -21,6 +21,7 @@ import com.wingman.app.data.db.TaskDao
 import com.wingman.app.data.toDomain
 import com.wingman.app.domain.DEFAULT_BRIEF_TIME
 import com.wingman.app.domain.briefDelivery
+import com.wingman.app.domain.briefHandledDayOnChange
 import com.wingman.app.domain.morningBrief
 import com.wingman.app.domain.nextBriefAt
 import dagger.assisted.Assisted
@@ -62,6 +63,7 @@ class BriefSettings @Inject constructor(
         prefs.edit { putBoolean(KEY_ENABLED, value) }
         _enabled.value = value
         // Turning it on after today's time doesn't send one straight away; it starts tomorrow.
+        if (value) skipTodayIfPassed()
         reschedule(catchUp = false)
     }
 
@@ -70,7 +72,15 @@ class BriefSettings @Inject constructor(
         val time = value.withSecond(0).withNano(0)
         prefs.edit { putString(KEY_TIME, time.toString()) }
         _time.value = time
+        if (_enabled.value) skipTodayIfPassed()
         reschedule(catchUp = false)
+    }
+
+    /** See [briefHandledDayOnChange]: persisted, so a later catch-up re-arm doesn't post today's brief anyway. */
+    private fun skipTodayIfPassed() {
+        val day = briefHandledDayOnChange(alarm.now(), ZoneId.systemDefault(), _time.value) ?: return
+        // From the Settings screen (main thread): apply, not commit. The alarm below is set for tomorrow either way.
+        prefs.edit { putString(KEY_LAST_POSTED, day.toString()) }
     }
 
     /** The local day the last brief went out (in the zone of that moment), or null. */
@@ -125,6 +135,8 @@ class MorningBriefAlarm @Inject constructor(
     private val clock: Clock,
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
+
+    internal fun now(): Instant = clock.instant()
 
     internal fun today(): LocalDate = clock.instant().atZone(ZoneId.systemDefault()).toLocalDate()
 

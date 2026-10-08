@@ -63,12 +63,16 @@ fun snippetOf(text: String): String {
 }
 
 /**
- * The same bill or event, whichever source saw it: the title's letters and digits, lower-cased, plus the local due
- * day ("pay airtel bill|2026-10-18", "…|undated"). The bank's SMS and its app's notification give one suggestion.
+ * The same bill or event, whichever source saw it, so the bank's SMS and its app's notification give one suggestion.
+ * With an amount it's kind + local due day + the amount's digits ("BILL|2026-10-18|499"), since one source may name
+ * the provider and the other not ("Pay bill" vs "Pay Airtel bill"). Otherwise the title's letters and digits plus the
+ * day ("pay airtel bill|2026-10-18", "…|undated").
  */
 fun Candidate.fingerprint(zone: ZoneId): String {
-    val words = title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
     val day = dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() } ?: "undated"
+    val digits = amount?.substringBefore('.')?.filter { it.isDigit() }?.trimStart('0')
+    if (!digits.isNullOrEmpty()) return "${kind.name}|$day|$digits"
+    val words = title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
     return "$words|$day"
 }
 

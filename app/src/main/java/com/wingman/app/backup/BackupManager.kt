@@ -129,7 +129,12 @@ class BackupManager @Inject constructor(
      */
     suspend fun load(uri: Uri, passphrase: CharArray?): LoadedBackup = operation {
         step(BackupStep.READING)
-        val bytes = fileOp { open(uri).use(::readCapped) }
+        val bytes = try {
+            fileOp { open(uri).use(::readCapped) }
+        } catch (e: OutOfMemoryError) {
+            // Only possible for something huge that still looked like a backup at the start.
+            throw BackupException.NotABackup()
+        }
         decode(bytes, passphrase)
     }
 
@@ -164,10 +169,16 @@ class BackupManager @Inject constructor(
     private fun open(uri: Uri): InputStream =
         context.contentResolver.openInputStream(uri) ?: throw IOException("no input stream")
 
+    /**
+     * Reads the start first and gives up at once on anything that doesn't begin like a backup (a video picked by
+     * mistake), so only a plausible file is read in full, and never more than [MAX_BYTES].
+     */
     private fun readCapped(input: InputStream): ByteArray {
-        val bytes = readUpTo(input, MAX_BYTES + 1)
-        if (bytes.size > MAX_BYTES) throw BackupException.TooLarge()
-        return bytes
+        val head = readUpTo(input, BackupFormat.PEEK_BYTES)
+        if (!BackupFormat.looksLikeBackup(head)) throw BackupException.NotABackup()
+        val rest = readUpTo(input, MAX_BYTES + 1 - head.size)
+        if (head.size + rest.size > MAX_BYTES) throw BackupException.TooLarge()
+        return head + rest
     }
 
     /** At most [limit] bytes (InputStream.readNBytes is API 33+). */
@@ -217,8 +228,11 @@ class BackupManager @Inject constructor(
         private const val TAG = "WingmanBackup"
         private const val MAGIC_PEEK = 4
 
-        /** No real backup comes near this (a thousand tasks with full history is well under 1 MB). */
-        const val MAX_BYTES = 64 * 1024 * 1024
+        /**
+         * No real backup comes near this: a thousand tasks with their history is well under 1 MB, and the action
+         * log (at most 1,000 rows) adds a couple of MB at most. Parsing takes several times the file size in memory.
+         */
+        const val MAX_BYTES = 8 * 1024 * 1024
 
         const val MIME_ENCRYPTED = "application/octet-stream"
         const val MIME_PLAIN = "application/json"

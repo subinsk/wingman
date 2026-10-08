@@ -161,6 +161,36 @@ class SourcesTest {
     }
 
     @Test
+    fun `with an amount the fingerprint is kind, day and amount, so SMS and app agree`() {
+        val sms = Candidate("Pay bill", TaskKind.BILL, Category.BILLS, ms(18, 9), allDay = true, amount = "₹499")
+        val app = sms.copy(title = "Pay Airtel bill", dueAt = ms(18, 9))
+        assertEquals("BILL|2026-10-18|499", sms.fingerprint(kolkata))
+        assertEquals(sms.fingerprint(kolkata), app.fingerprint(kolkata))
+        assertEquals("BILL|2026-10-18|1240", sms.copy(amount = "₹1,240.00").fingerprint(kolkata))
+        assertEquals("BILL|2026-10-18|1240", sms.copy(amount = "₹1,240").fingerprint(kolkata))
+        assertEquals("BILL|undated|499", sms.copy(dueAt = null).fingerprint(kolkata))
+        // A zero or digit-less amount falls back to the title.
+        assertEquals("pay bill|2026-10-18", sms.copy(amount = "₹0").fingerprint(kolkata))
+    }
+
+    @Test
+    fun `start-up scans are rate-limited`() {
+        val h = 60 * 60_000L
+        val now = 100 * h
+        // Never scanned, or long ago: scan.
+        assertTrue(shouldScanOnStart(now, lastSmsScan = 0, lastCalendarScan = 0, smsGranted = true, calendarGranted = false))
+        assertTrue(shouldScanOnStart(now, now - 6 * h, now, smsGranted = true, calendarGranted = true))
+        // Recently: no scan, whatever the receivers and geofences do.
+        assertFalse(shouldScanOnStart(now, now - 5 * h, now - h, smsGranted = true, calendarGranted = true))
+        // Only granted sources count.
+        assertFalse(shouldScanOnStart(now, 0, 0, smsGranted = false, calendarGranted = false))
+        assertTrue(shouldScanOnStart(now, now - h, 0, smsGranted = true, calendarGranted = true))
+        assertFalse(shouldScanOnStart(now, 0, now - h, smsGranted = false, calendarGranted = true))
+        // A clock moved back counts as old.
+        assertTrue(shouldScanOnStart(now, now + h, now, smsGranted = true, calendarGranted = false))
+    }
+
+    @Test
     fun `fingerprint is the title's words and the local due day`() {
         val c = Candidate("Pay Airtel bill!", TaskKind.BILL, Category.BILLS, ms(18, 9), allDay = true)
         assertEquals("pay airtel bill|2026-10-18", c.fingerprint(kolkata))

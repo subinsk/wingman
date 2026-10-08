@@ -9,6 +9,7 @@ import com.wingman.app.ai.AiSettings
 import com.wingman.app.ai.ModelFiles
 import com.wingman.app.ai.ModelManager
 import com.wingman.app.ai.QueryFilter
+import com.wingman.app.ai.embed.MemoryAnswerer
 import com.wingman.app.data.ActionLog
 import com.wingman.app.ui.components.ModelStatus
 import com.wingman.app.ui.components.modelStatus
@@ -19,11 +20,13 @@ import com.wingman.app.voice.VoiceRecorder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,9 +50,16 @@ class ChatViewModel @Inject constructor(
     modelManager: ModelManager,
     private val recorder: VoiceRecorder,
     private val voiceParser: VoiceParser,
+    memoryAnswerer: MemoryAnswerer,
 ) : ViewModel() {
 
-    private val controller = ChatController(viewModelScope, parser, tasks, actionLog, clock)
+    // "When did I last…" goes to v3's history answerer instead of the model.
+    private val memory = object : MemoryHook {
+        override fun isHistoryQuestion(message: String) = memoryAnswerer.isHistoryQuestion(message)
+        override suspend fun answer(message: String) = memoryAnswerer.answer(message)
+    }
+
+    private val controller = ChatController(viewModelScope, parser, tasks, actionLog, clock, memory = memory)
 
     val state: StateFlow<ChatState> = controller.state
     val events: Flow<ChatEvent> = controller.events
@@ -69,7 +79,9 @@ class ChatViewModel @Inject constructor(
             val filter = route.query?.let(QueryFilter::fromWire)
             when {
                 filter != null -> controller.ask(route.message ?: "What's due?", filter)
-                route.message != null && _aiReady.value -> controller.send(route.message)
+                // History questions need no model (Home's "When did I last pay electricity?").
+                route.message != null && (_aiReady.value || memory.isHistoryQuestion(route.message)) ->
+                    controller.send(route.message)
             }
         }
     }
@@ -81,9 +93,15 @@ class ChatViewModel @Inject constructor(
         controller.onResume()
     }
 
-    fun send(text: String) = controller.send(text)
+    fun send(text: String, fromVoice: Boolean = false) = controller.send(text, fromVoice)
 
-    // Voice input (v2): record → transcribe → send the transcript as an ordinary message marked "from voice".
+    // Voice input (v2): record → transcribe → the transcript goes into the input bar to check (Gemma's audio mishears
+    // near-misses like "pay"/"paid", which flips a completion into a new task), and the user sends it.
+
+    private val _transcripts = Channel<String>(Channel.CONFLATED)
+
+    /** A finished transcript, for the input bar (never sent by itself). */
+    val transcripts: Flow<String> = _transcripts.receiveAsFlow()
 
     private val _voice = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val voice: StateFlow<VoiceState> = _voice.asStateFlow()
@@ -116,7 +134,7 @@ class ChatViewModel @Inject constructor(
                 _voice.value = VoiceState.Transcribing
                 val transcript = voiceParser.transcribe(clip.wav)
                 _voice.value = VoiceState.Idle
-                controller.send(transcript, fromVoice = true)
+                _transcripts.send(transcript)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

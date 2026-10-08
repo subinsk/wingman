@@ -39,8 +39,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: Long): TaskEntity?
 
-    /** Open tasks with a due date: the ones that can have reminders. */
-    @Query("SELECT * FROM tasks WHERE status IN ('ACTIVE', 'SNOOZED') AND dueAt IS NOT NULL")
+    /**
+     * Open tasks that can have reminders: those with a due date, and (v3) undated ones that are snoozed (their snooze
+     * time is a reminder; see `reminderPlan`).
+     */
+    @Query(
+        "SELECT * FROM tasks WHERE status IN ('ACTIVE', 'SNOOZED') AND " +
+            "(dueAt IS NOT NULL OR (status = 'SNOOZED' AND snoozedUntil IS NOT NULL))",
+    )
     suspend fun getOpenDated(): List<TaskEntity>
 
     /** Every open task, for one-off reads (the debug screen's top task). */

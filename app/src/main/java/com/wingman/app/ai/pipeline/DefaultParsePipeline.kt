@@ -5,6 +5,7 @@ import com.wingman.app.ai.ParseContext
 import com.wingman.app.ai.ParsePipeline
 import com.wingman.app.ai.PipelineResult
 import com.wingman.app.ai.Prompt
+import com.wingman.app.ai.pipeline.v4.NumberWords
 import com.wingman.app.ai.pipeline.v4.Resolver
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -23,16 +24,21 @@ class PipelineConfig(
     companion object {
         val V2 = PipelineConfig("v2", PromptText.PIPELINE_HASH, normalizeV4 = false, PostChecks.V2, Hints::hints)
         val V4 = PipelineConfig("v4", "0d74e0b3e68b23ca", normalizeV4 = true, PostChecks.V4, Resolver::hints)
+
+        /** v4 plus number words (W1) and title cleanup (T1); Kotlin-only, so it has no laptop hash. */
+        val V41 = PipelineConfig("v4.1", "v4+W1+T1", normalizeV4 = true, PostChecks.V41) { text, now ->
+            Resolver.hints(NumberWords.digitize(text), now)
+        }
     }
 }
 
 /**
  * The frozen laptop pipeline in plain Kotlin: prompt → (model) → normalize → validate → post-checks.
- * The app ships [PipelineConfig.V4]; parity with the Python harness is checked by `ParityTest` on the
+ * The app ships [PipelineConfig.V41] (v4 plus two Kotlin rules); parity with the Python harness is checked by `ParityTest` on the
  * recorded model outputs of both versions.
  */
 class DefaultParsePipeline(private val config: PipelineConfig) : ParsePipeline {
-    @Inject constructor() : this(PipelineConfig.V4)
+    @Inject constructor() : this(PipelineConfig.V41)
 
     override fun buildPrompt(input: String, context: ParseContext): Prompt = Prompt(
         system = PromptText.SYSTEM,

@@ -30,8 +30,10 @@ data class GmailSnapshot(
     val email: String? = null,
     /** The user's "Gmail sync" switch (on after signing in). */
     val enabled: Boolean = true,
-    /** The start of the last successful sync (the next one reads mail after it); 0 = never. */
+    /** When the last complete sync ran (phone time, for Settings); 0 = never. */
     val lastSyncAt: Long = 0,
+    /** Where sync has got to in Gmail's own time (watermark and backfill). */
+    val cursor: SyncCursor = SyncCursor(),
     /** Consent expired or was revoked: sync stops until the user signs in again from Settings. */
     val needsReconsent: Boolean = false,
     /** The last sign-in failed because the app isn't registered in the Google Cloud project (DEVELOPER_ERROR). */
@@ -58,6 +60,7 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
             // Another account: its mail hasn't been read yet, so the next sync catches up from scratch.
             if (switched) {
                 remove(KEY_LAST_SYNC)
+                clearCursor()
                 clearSummary()
             }
         }
@@ -69,6 +72,7 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
         prefs.edit {
             remove(KEY_EMAIL)
             remove(KEY_LAST_SYNC)
+            clearCursor()
             remove(KEY_RECONSENT)
             remove(KEY_ENABLED)
             clearSummary()
@@ -94,11 +98,22 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
         refresh()
     }
 
-    /** Records a run. [watermark] (the new `lastSyncAt`) only after a successful run. */
+    /**
+     * Records a run: its [summary], the [cursor] to continue from (null: unchanged) and, for a complete run,
+     * [completedAt] as the "last checked" time.
+     */
     @Synchronized
-    fun recordRun(summary: SyncSummary, watermark: Long?) {
+    fun recordRun(summary: SyncSummary, cursor: SyncCursor? = null, completedAt: Long? = null) {
         prefs.edit {
-            if (watermark != null) putLong(KEY_LAST_SYNC, watermark)
+            if (completedAt != null) putLong(KEY_LAST_SYNC, completedAt)
+            if (cursor != null) {
+                clearCursor()
+                cursor.watermark?.let { putLong(KEY_WATERMARK, it) }
+                cursor.backfill?.let {
+                    putLong(KEY_BACKFILL_AFTER, it.afterSeconds)
+                    putLong(KEY_BACKFILL_BEFORE, it.beforeSeconds)
+                }
+            }
             putLong(KEY_RUN_AT, summary.at)
             putString(KEY_RUN_STATUS, summary.status.name)
             putInt(KEY_RUN_FOUND, summary.found)
@@ -107,6 +122,12 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
             if (summary.error != null) putString(KEY_RUN_ERROR, summary.error) else remove(KEY_RUN_ERROR)
         }
         refresh()
+    }
+
+    private fun android.content.SharedPreferences.Editor.clearCursor() {
+        remove(KEY_WATERMARK)
+        remove(KEY_BACKFILL_AFTER)
+        remove(KEY_BACKFILL_BEFORE)
     }
 
     private fun android.content.SharedPreferences.Editor.clearSummary() {
@@ -136,6 +157,14 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
             email = prefs.getString(KEY_EMAIL, null),
             enabled = prefs.getBoolean(KEY_ENABLED, true),
             lastSyncAt = prefs.getLong(KEY_LAST_SYNC, 0L),
+            cursor = SyncCursor(
+                watermark = prefs.getLong(KEY_WATERMARK, 0L).takeIf { it > 0 },
+                backfill = if (prefs.contains(KEY_BACKFILL_AFTER) && prefs.contains(KEY_BACKFILL_BEFORE)) {
+                    Backfill(prefs.getLong(KEY_BACKFILL_AFTER, 0L), prefs.getLong(KEY_BACKFILL_BEFORE, 0L))
+                } else {
+                    null
+                },
+            ),
             needsReconsent = prefs.getBoolean(KEY_RECONSENT, false),
             notConfigured = prefs.getBoolean(KEY_NOT_CONFIGURED, false),
             lastResult = summary,
@@ -146,6 +175,9 @@ class GmailPrefs @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_EMAIL = "email"
         const val KEY_ENABLED = "enabled"
         const val KEY_LAST_SYNC = "last_sync_at"
+        const val KEY_WATERMARK = "watermark"
+        const val KEY_BACKFILL_AFTER = "backfill_after"
+        const val KEY_BACKFILL_BEFORE = "backfill_before"
         const val KEY_RECONSENT = "needs_reconsent"
         const val KEY_NOT_CONFIGURED = "not_configured"
         const val KEY_RUN_AT = "run_at"

@@ -32,7 +32,9 @@ object Base64Url {
      * Null if it isn't base64 at all.
      */
     fun decode(data: String): ByteArray? {
-        val cleaned = data.filterNot { it.isWhitespace() }.replace('+', '-').replace('/', '_').trimEnd('=')
+        var cleaned = data.filterNot { it.isWhitespace() }.replace('+', '-').replace('/', '_').trimEnd('=')
+        // A cut-short input ([EmailParser.decodePart] caps it) can end in a lone sixth of a byte: drop it.
+        if (cleaned.length % 4 == 1) cleaned = cleaned.dropLast(1)
         return try {
             Base64.getUrlDecoder().decode(cleaned)
         } catch (e: IllegalArgumentException) {
@@ -43,6 +45,9 @@ object Base64Url {
 
 object EmailParser {
     const val MAX_BODY = 32_000
+
+    /** Base64 characters decoded per part at most (a multiple of 4). */
+    const val MAX_DATA = 1_048_576
 
     /** A plain part shorter than this ("View this email in a browser") loses to the HTML part. */
     private const val MIN_USEFUL_PLAIN = 80
@@ -75,10 +80,12 @@ object EmailParser {
 
     /** The body as text: the first text/plain part with real content, else the first text/html part as text. */
     fun bodyText(root: MessagePart): String {
-        val plain = firstPart(root, "text/plain")?.let(::decodePart)?.let(HtmlText::tidyLines)
+        val plain = firstPart(root, "text/plain")?.let(::decodePart)?.take(MAX_BODY)?.let(HtmlText::tidyLines)
+        // The HTML part is only decoded and stripped when there's no useful plain part (and then only its first
+        // HtmlText.MAX_HTML characters).
+        if (plain != null && plain.length >= MIN_USEFUL_PLAIN) return plain
         val html = firstPart(root, "text/html")?.let(::decodePart)?.let(HtmlText::toText)
         return when {
-            plain != null && (plain.length >= MIN_USEFUL_PLAIN || html.isNullOrBlank()) -> plain
             !html.isNullOrBlank() -> html
             else -> plain.orEmpty()
         }
@@ -102,7 +109,8 @@ object EmailParser {
 
     /** The part's bytes in its declared charset (UTF-8 when missing or unknown). */
     fun decodePart(part: MessagePart): String? {
-        val bytes = part.body?.data?.let(Base64Url::decode) ?: return null
+        // About 768 KB of bytes: plenty for MAX_BODY / HtmlText.MAX_HTML characters, and a huge part stays cheap.
+        val bytes = part.body?.data?.take(MAX_DATA)?.let(Base64Url::decode) ?: return null
         return String(bytes, charsetOf(part))
     }
 

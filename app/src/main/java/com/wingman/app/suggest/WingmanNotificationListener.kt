@@ -11,6 +11,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.BundleCompat
 import com.wingman.app.domain.suggest.NotificationContent
 import com.wingman.app.domain.suggest.NotificationScope
 import com.wingman.app.domain.suggest.NotificationText
@@ -51,11 +52,22 @@ class WingmanNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Cheap checks on the binder thread; reading the text and the database work happen on [scope].
         if (!settings.notificationsOn.value) return
         val pkg = sbn.packageName ?: return
-        val scope = settings.notificationScope.value
-        if (!SourceApps.allowed(pkg, scope, packageName, socialCategory = isSocial(pkg))) return
+        val mode = settings.notificationScope.value
+        if (mode == NotificationScope.DEFAULT_APPS && pkg !in SourceApps.DEFAULT) return
+        scope.launch { handle(sbn, pkg, mode) }
+    }
+
+    private suspend fun handle(sbn: StatusBarNotification, pkg: String, mode: NotificationScope) {
         val n = sbn.notification ?: return
+        // Package visibility (API 30+) hides other apps from getApplicationInfo(); the notification carries the
+        // poster's ApplicationInfo instead.
+        val appInfo = postingApp(n)
+        // Only "all apps" mode needs the category (the default list is fixed).
+        val social = mode == NotificationScope.ALL_EXCEPT_MESSAGING && appInfo?.category == ApplicationInfo.CATEGORY_SOCIAL
+        if (!SourceApps.allowed(pkg, mode, packageName, socialCategory = social)) return
         if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.category in SKIPPED_CATEGORIES || n.extras.containsKey(Notification.EXTRA_MESSAGES)) return
         val extras = n.extras
@@ -71,10 +83,7 @@ class WingmanNotificationListener : NotificationListenerService() {
         }
         val text = NotificationContent.combined(content) ?: return
         val trusted = pkg in SourceApps.DEFAULT
-        val postedAt = sbn.postTime
-        this.scope.launch {
-            ingest.fromNotification(pkg, appLabel(pkg), text, postedAt, trusted)
-        }
+        ingest.fromNotification(pkg, appLabel(appInfo), text, sbn.postTime, trusted)
     }
 
     override fun onDestroy() {
@@ -82,16 +91,21 @@ class WingmanNotificationListener : NotificationListenerService() {
         super.onDestroy()
     }
 
-    private fun isSocial(pkg: String): Boolean = runCatching {
-        packageManager.getApplicationInfo(pkg, 0).category == ApplicationInfo.CATEGORY_SOCIAL
-    }.getOrDefault(false)
-
-    private fun appLabel(pkg: String): String? = runCatching {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    /** The posting app's ApplicationInfo, which the system puts in every notification's extras ("android.appInfo"). */
+    private fun postingApp(n: Notification): ApplicationInfo? = runCatching {
+        BundleCompat.getParcelable(n.extras, EXTRA_APP_INFO, ApplicationInfo::class.java)
     }.getOrNull()
+
+    /** The app's name from its ApplicationInfo (its resources load from that, no visibility needed), else null. */
+    private fun appLabel(info: ApplicationInfo?): String? = info?.let {
+        runCatching { it.loadLabel(packageManager).toString() }.getOrNull()?.takeIf { label -> label.isNotBlank() }
+    }
 
     private companion object {
         const val TAG = "Suggestions"
+
+        /** `Notification.EXTRA_BUILDER_APPLICATION_INFO` (hidden in the SDK). */
+        const val EXTRA_APP_INFO = "android.appInfo"
         val SKIPPED_CATEGORIES = setOf(
             Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_CALL,
             Notification.CATEGORY_SOCIAL, Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_NAVIGATION,

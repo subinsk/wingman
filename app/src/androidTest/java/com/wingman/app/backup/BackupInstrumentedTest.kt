@@ -9,12 +9,15 @@ import com.wingman.app.data.RestoreMode
 import com.wingman.app.data.TaskChange
 import com.wingman.app.data.TaskChangeListener
 import com.wingman.app.data.TaskRepository
+import com.wingman.app.data.db.SuggestionEntity
 import com.wingman.app.data.db.WingmanDatabase
 import com.wingman.app.debugtools.DebugEntryPoint
 import com.wingman.app.domain.Category
 import com.wingman.app.domain.Importance
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskKind
+import com.wingman.app.domain.suggest.SuggestionSource
+import com.wingman.app.domain.suggest.SuggestionStatus
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -107,7 +110,15 @@ class BackupInstrumentedTest {
         assertEquals(export.bytes, raw.size)
 
         val target = Phone()
-        target.repository.add(Task(title = "Will be replaced", createdAt = 0, updatedAt = 0))
+        val oldId = target.repository.add(Task(title = "Will be replaced", createdAt = 0, updatedAt = 0))
+        // A suggestion added as that task; after the replace its id belongs to a restored task.
+        val suggestion = target.db.suggestionDao().insert(
+            SuggestionEntity(
+                source = SuggestionSource.SMS, sourceKey = "sms:1", title = "Will be replaced", kind = TaskKind.TASK,
+                category = Category.OTHER, dueAt = null, allDay = false, amount = null, snippet = "…", createdAt = 1,
+                status = SuggestionStatus.ADDED, taskId = oldId, fingerprint = "f", origin = "AX-BANK",
+            ),
+        )
         expect<BackupException.PassphraseRequired> { target.backups.load(uri, null) }
         expect<BackupException.WrongPassphrase> { target.backups.load(uri, "wrong horse".toCharArray()) }
 
@@ -124,8 +135,10 @@ class BackupInstrumentedTest {
         assertEquals(before.completions.map { it.taskId to it.completedAt }, after.completions.map { it.taskId to it.completedAt })
         // Reminders re-armed and the widget refreshed through the listeners: one "everything changed".
         assertEquals(listOf<TaskChange>(TaskChange.All), target.listener.changes)
-        // Per-id reminder state was cleared before the ids were reused.
+        // Per-id reminder state was cleared before the ids were reused, and the suggestion no longer points anywhere.
         assertEquals(1, target.resets)
+        assertEquals(null, target.db.suggestionDao().get(suggestion)!!.taskId)
+        assertEquals(SuggestionStatus.ADDED, target.db.suggestionDao().get(suggestion)!!.status)
     }
 
     @Test
@@ -170,6 +183,30 @@ class BackupInstrumentedTest {
         expect<BackupException.NotABackup> { phone.backups.restore(uri, null, RestoreMode.REPLACE) }
         expect<BackupException.WeakPassphrase> { phone.backups.export(uri, "short".toCharArray()) }
         assertEquals(2, phone.repository.snapshot(false).tasks.size)
+    }
+
+    @Test
+    fun aBigFileOfAnotherKindIsTurnedAwayWithoutReadingItAll() = runBlocking<Unit> {
+        val phone = Phone()
+        val uri = file("holiday.mp4")
+        // 40 MB that starts like an MP4: refused from its first bytes (it used to be read whole, then parsed).
+        File(uri.path!!).outputStream().use { out ->
+            out.write(byteArrayOf(0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70))
+            val block = ByteArray(1024 * 1024)
+            repeat(40) { out.write(block) }
+        }
+        val started = System.nanoTime()
+        expect<BackupException.NotABackup> { phone.backups.load(uri, null) }
+        assertTrue("took ${(System.nanoTime() - started) / 1_000_000} ms", System.nanoTime() - started < 2_000_000_000L)
+
+        // Starts like JSON but is over the 8 MB cap: refused as too large, not parsed.
+        val big = file("big.json")
+        File(big.path!!).outputStream().use { out ->
+            out.write("{\"format\":\"wingman-backup\",\"pad\":\"".toByteArray())
+            val block = ByteArray(1024 * 1024) { 'x'.code.toByte() }
+            repeat(9) { out.write(block) }
+        }
+        expect<BackupException.TooLarge> { phone.backups.load(big, null) }
     }
 
     /** The app's real wiring (Hilt), read-only: exports the device's actual data and checks it decodes. */

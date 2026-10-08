@@ -10,6 +10,26 @@ import java.util.Locale
 
 // Which notifications and calendar events can become suggestions. Plain Kotlin, unit tested.
 
+/** App starts don't rescan more often than this; the daily worker is the main schedule. */
+const val START_SCAN_MIN_GAP_MS = 6 * 60 * 60_000L
+
+/**
+ * Whether an app start should run a scan now: a granted source whose last scan is at least [minGapMs] old (or that
+ * never ran). Cold starts from a receiver, a geofence or an alarm happen often; they must not rescan the inbox each
+ * time. A clock moved back counts as old.
+ */
+fun shouldScanOnStart(
+    now: Long,
+    lastSmsScan: Long,
+    lastCalendarScan: Long,
+    smsGranted: Boolean,
+    calendarGranted: Boolean,
+    minGapMs: Long = START_SCAN_MIN_GAP_MS,
+): Boolean {
+    fun due(last: Long) = last <= 0 || now - last !in 0 until minGapMs
+    return (smsGranted && due(lastSmsScan)) || (calendarGranted && due(lastCalendarScan))
+}
+
 /** Which apps' notifications the listener reads. */
 enum class NotificationScope {
     /** Banks, cards, telecom, utilities, insurance and wallets ([SourceApps.DEFAULT]). */

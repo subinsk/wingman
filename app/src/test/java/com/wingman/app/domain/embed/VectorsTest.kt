@@ -89,6 +89,21 @@ class VectorsTest {
     }
 
     @Test
+    fun `texts are cut to a token-safe length at a word boundary`() {
+        val long = Task(title = "Rent", notes = "word ".repeat(200), createdAt = 1, updatedAt = 1)
+        val doc = EmbeddingText.document(long)
+        assertTrue(doc.length <= EmbeddingText.MAX_TEXT_CHARS)
+        assertTrue(doc.startsWith(EmbeddingText.DOCUMENT_PREFIX))
+        assertTrue(doc.endsWith("word"))
+        assertTrue(EmbeddingText.query("x".repeat(2_000)).length <= EmbeddingText.MAX_TEXT_CHARS)
+        // No space near the end: a hard cut.
+        assertEquals(EmbeddingText.MAX_TEXT_CHARS, EmbeddingText.fit("y".repeat(1_000)).length)
+        assertEquals("short", EmbeddingText.fit("short"))
+        // Idempotent (the manager fits again).
+        assertEquals(doc, EmbeddingText.fit(doc))
+    }
+
+    @Test
     fun `the hash changes with title, notes and category but not with other fields`() {
         val base = Task(title = "Pay rent", notes = "UPI", category = Category.BILLS, createdAt = 1, updatedAt = 1)
         val h = EmbeddingText.hash(EmbeddingText.document(base))

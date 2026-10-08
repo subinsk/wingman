@@ -15,6 +15,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.wingman.app.data.SuggestionRepository
+import com.wingman.app.domain.suggest.shouldScanOnStart
 import com.wingman.app.reminders.DailyWork
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -52,10 +53,21 @@ class SuggestionScanWorker @AssistedInject constructor(
         const val NAME = "suggestion-scan"
         const val NAME_NOW = "suggestion-scan-now"
 
-        /** Daily (KEEP), and a run now if SMS or calendar access is granted. Called on every app start. */
+        /**
+         * Daily (KEEP), and a run now if SMS or calendar access is granted and that source wasn't scanned in the last 6
+         * hours ([shouldScanOnStart]). Called on every app start.
+         */
         fun schedule(context: Context) {
             DailyWork.enqueue(context, NAME, SuggestionScanWorker::class.java)
-            if (SuggestPermissions.smsGranted(context) || SuggestPermissions.calendarGranted(context)) runNow(context)
+            val (lastSms, lastCalendar) = SuggestSettings.lastScans(context)
+            val scan = shouldScanOnStart(
+                now = System.currentTimeMillis(),
+                lastSmsScan = lastSms,
+                lastCalendarScan = lastCalendar,
+                smsGranted = SuggestPermissions.smsGranted(context),
+                calendarGranted = SuggestPermissions.calendarGranted(context),
+            )
+            if (scan) runNow(context)
         }
 
         /** A scan now, e.g. right after the user grants SMS or calendar access. */

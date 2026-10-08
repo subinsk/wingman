@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.wingman.app.location.GeofenceManager
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
@@ -23,12 +24,15 @@ class ReminderSweepWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val scheduler: ReminderScheduler,
     private val briefSettings: BriefSettings,
+    private val geofences: GeofenceManager,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = try {
         val armed = scheduler.rescheduleAll()
         briefSettings.reschedule()
-        Log.i(TAG, "Daily sweep: $armed alarms armed")
+        // v3: Play services can drop fences without telling us; a daily forced re-add catches it (it never throws).
+        val fences = geofences.reRegisterAll()
+        Log.i(TAG, "Daily sweep: $armed alarms armed, geofences $fences")
         Result.success()
     } catch (e: CancellationException) {
         throw e

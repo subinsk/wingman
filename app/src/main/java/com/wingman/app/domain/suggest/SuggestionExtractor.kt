@@ -19,6 +19,9 @@ private const val MAX_DAYS_PAST = 30L
 /** A due date this far ahead is a typo or not a due date. */
 private const val MAX_DAYS_AHEAD = 400L
 
+/** In a message that says something lapsed, a year-less date up to this far back is kept in the past. */
+private const val RECENT_PAST_DAYS = 180L
+
 /** Reminder titles longer than this are probably a whole message, not a title. */
 private const val MAX_REMINDER_TITLE = 60
 
@@ -27,6 +30,10 @@ private val BILL_WORD = Regex(
     I,
 )
 private val DUE_WORD = Regex("""\bdue\b|\bpayable\b""", I)
+private val MAINTENANCE = Regex("""\bmaintenance\b""", I)
+private val POSTPAID = Regex("""\bpostpaid\b|\bmobile\s+bill\b""", I)
+private const val GENERIC_BILL = "Pay bill"
+private const val MOBILE_BILL = "Pay mobile bill"
 
 /** "premium due", "bill is due", "payment is due": a due with no date that still means "pay this". */
 private val STRONG_UNDATED = Regex(
@@ -127,12 +134,22 @@ object SuggestionExtractor {
      * [trustedSender]: an SMS from a business sender id (or a notification from an allow-listed bank/telecom/utility
      * app). When false (a personal phone number), only the strongest bill patterns count (a known provider or an
      * amount, AND an anchored due date); appointments/reminders/document expiries are never taken from untrusted senders.
+     * [senderHint]: the SMS address ("AX-AIRTEL", "VM-HDFCBK") or the notification's app label ("Airtel Thanks").
+     * Used only to name the provider when the text names none ("Your bill of Rs 499 is due…" from AX-AIRTEL is
+     * "Pay Airtel bill", like the Airtel app's notification). It never makes an untrusted message count as trusted,
+     * and never overrides a provider the text names.
      */
-    fun extract(text: String, receivedAt: Instant, zone: ZoneId, trustedSender: Boolean = true): Candidate? {
+    fun extract(
+        text: String,
+        receivedAt: Instant,
+        zone: ZoneId,
+        trustedSender: Boolean = true,
+        senderHint: String? = null,
+    ): Candidate? {
         val s = normalize(text)
         if (s.isEmpty()) return null
         if (Filters.isOtp(s) || Filters.isPromo(s) || Filters.isPastTransaction(s) || Filters.isDelivery(s)) return null
-        val msg = Message(s, receivedAt.atZone(zone).toLocalDate(), zone, trustedSender)
+        val msg = Message(s, receivedAt.atZone(zone).toLocalDate(), zone, trustedSender, hintWords(senderHint))
         for (rule in RULES) {
             when (val outcome = rule(msg)) {
                 null -> continue
@@ -158,16 +175,20 @@ object SuggestionExtractor {
     /** Card statements: "HDFC Bank Credit Card XX1234 statement: Total due Rs 12,345.00 … payment due by 05 Nov". */
     private fun creditCard(m: Message): Outcome? {
         if (!CARD.containsMatchIn(PAY_METHOD.replace(m.text, " ")) || !CARD_DUE.containsMatchIn(m.text)) return null
-        val bank = BANKS.findIn(m.text)?.name
+        val textBank = BANKS.findIn(m.text)?.name
+        val bank = textBank ?: m.fromHint(BANKS)?.name
         val title = if (bank != null) "Pay $bank credit card bill" else "Pay credit card bill"
-        return m.payment(title, provider = bank != null, amount = Amounts.due(m.text))
+        return m.payment(title, provider = textBank != null, amount = Amounts.due(m.text))
     }
 
     /** "EMI of Rs 4,500 for loan a/c XX123 is due on 05-11-2026"; "… will be debited on 05-Nov". */
     private fun emi(m: Message): Outcome? {
         if (!EMI.containsMatchIn(m.text)) return null
-        val lender = LENDERS.findIn(m.text)?.name
-        val bank = BANKS.findIn(m.text)?.name
+        val textLender = LENDERS.findIn(m.text)?.name
+        val textBank = BANKS.findIn(m.text)?.name
+        val named = textLender != null || textBank != null
+        val lender = if (named) textLender else m.fromHint(LENDERS)?.name
+        val bank = if (named) textBank else m.fromHint(BANKS)?.name.takeIf { lender == null }
         val loanType = LOAN_TYPE.find(m.text)?.groupValues?.get(1)?.lowercase()?.replace(Regex("""\s+"""), " ")
         val loan = loanType?.let { "$it loan" } ?: "loan"
         val title = when {
@@ -175,15 +196,20 @@ object SuggestionExtractor {
             bank != null -> "Pay $bank $loan EMI"
             else -> "Pay $loan EMI"
         }
-        return m.payment(title, provider = lender != null || bank != null, amount = Amounts.due(m.text))
+        return m.payment(title, provider = named, amount = Amounts.due(m.text))
     }
 
     /** Premiums ("LIC premium of Rs 12,000 is due on 28/10/2026") and renewals ("car insurance expires on 12-Nov"). */
     private fun insurance(m: Message): Outcome? {
-        val insurer = INSURERS.findIn(m.text)?.name
+        val textInsurer = INSURERS.findIn(m.text)?.name
+        val hintInsurer = if (textInsurer == null) m.fromHint(INSURERS)?.name else null
+        val insurer = textInsurer ?: hintInsurer
         val premium = PREMIUM.containsMatchIn(m.text) && SUBSCRIPTIONS.findIn(m.text) == null
+        val policy = POLICY.containsMatchIn(m.text)
         val insuranceWord = INSURANCE.containsMatchIn(m.text)
-        if (insurer == null && !insuranceWord && !(premium && POLICY.containsMatchIn(m.text))) return null
+        val triggered = textInsurer != null || insuranceWord || (premium && policy) ||
+            (hintInsurer != null && (premium || policy))
+        if (!triggered) return null
         val type = INSURANCE_TYPES.firstOrNull { it.second.containsMatchIn(m.text) }?.first
         val amount = Amounts.due(m.text)
 
@@ -193,7 +219,7 @@ object SuggestionExtractor {
                 type != null -> "Pay $type insurance premium"
                 else -> "Pay insurance premium"
             }
-            return m.payment(title, provider = insurer != null, amount = amount)
+            return m.payment(title, provider = textInsurer != null, amount = amount)
         }
         if (!m.trusted) return Outcome.Reject
         val title = when {
@@ -218,7 +244,7 @@ object SuggestionExtractor {
     /** Prepaid mobile, DTH and broadband plans: "Your Jio plan expires on 20-Oct-2026. Recharge now". */
     private fun recharge(m: Message): Outcome? {
         if (!m.trusted || BILL_WORD.containsMatchIn(m.text)) return null
-        val brand = (DTH.findIn(m.text) ?: BROADBAND.findIn(m.text) ?: TELECOM.findIn(m.text))?.name
+        val brand = (planBrand(m.text) ?: m.hint.takeIf { it.isNotEmpty() }?.let(::planBrand))?.name
         val planWord = PLAN_WORD.containsMatchIn(m.text)
         val isPlan = if (brand != null) planWord else RECHARGE_WORD.containsMatchIn(m.text) && PLAN_ONLY.containsMatchIn(m.text)
         if (!isPlan) return null
@@ -229,10 +255,12 @@ object SuggestionExtractor {
         return m.found(title, TaskKind.BILL, Category.BILLS, due, Amounts.due(m.text, strict = true))
     }
 
+    private fun planBrand(t: String): Brand? = DTH.findIn(t) ?: BROADBAND.findIn(t) ?: TELECOM.findIn(t)
+
     /** "Your Netflix subscription ends on 30 Oct" → "Renew Netflix". Trusted senders only. */
     private fun subscription(m: Message): Outcome? {
         if (!m.trusted) return null
-        val brand = SUBSCRIPTIONS.findIn(m.text)?.name
+        val brand = (SUBSCRIPTIONS.findIn(m.text) ?: m.fromHint(SUBSCRIPTIONS))?.name
         val word = SUBSCRIPTION_WORD.find(m.text)?.value?.lowercase()
         if (brand == null && word == null) return null
         val due = m.anchored(EXPIRY_ANCHOR, PAY_ANCHOR)
@@ -244,28 +272,40 @@ object SuggestionExtractor {
     /** Utility, telecom postpaid, broadband and gas bills: "Your Airtel bill of Rs 499 is due on 18-Oct". */
     private fun bill(m: Message): Outcome? {
         val t = m.text
-        val broadband = BROADBAND.findIn(t)
+        var (title, named) = billTitle(t)
+        // Only a fully generic title takes the sender's name ("Pay bill" from AX-AIRTEL is "Pay Airtel bill").
+        if (!named && (title == GENERIC_BILL || title == MOBILE_BILL) && m.trusted && m.hint.isNotEmpty()) {
+            val (hintTitle, hintNamed) = billTitle(m.hint)
+            if (hintNamed) {
+                title = hintTitle
+                named = true
+            }
+        }
+        val billish = BILL_WORD.containsMatchIn(t) || (named && DUE_WORD.containsMatchIn(t))
+        if (!billish) return null
+        // A generic "electricity bill" from a person is not a known provider; a board's name is. (Text only.)
+        val provider = BROADBAND.findIn(t) != null || DTH.findIn(t) != null || TELECOM.findIn(t) != null ||
+            (ELECTRICITY.find(t)?.value?.lowercase()?.let { it != "electricity" && !it.endsWith(" bill") } ?: false) ||
+            (GAS.find(t)?.value?.lowercase()?.let { !it.endsWith(" bill") } ?: false)
+        return m.payment(title, provider = provider, amount = Amounts.due(t))
+    }
+
+    /** The bill title for [t], and whether [t] names a provider (a brand, a board) rather than just a bill type. */
+    private fun billTitle(t: String): Pair<String, Boolean> {
         val dth = DTH.findIn(t)
         val telecom = TELECOM.findIn(t)
-        val (title, named) = when {
-            broadband != null -> "Pay broadband bill" to true
+        return when {
+            BROADBAND.findIn(t) != null -> "Pay broadband bill" to true
             dth != null -> "Pay ${dth.name} bill" to true
             ELECTRICITY.containsMatchIn(t) -> "Pay electricity bill" to true
             GAS.containsMatchIn(t) -> "Pay gas bill" to true
             WATER.containsMatchIn(t) -> "Pay water bill" to true
             BROADBAND_WORDS.containsMatchIn(t) -> "Pay broadband bill" to false
             telecom != null -> "Pay ${telecom.name} bill" to true
-            Regex("""\bmaintenance\b""", I).containsMatchIn(t) -> "Pay maintenance bill" to false
-            Regex("""\bpostpaid\b|\bmobile\s+bill\b""", I).containsMatchIn(t) -> "Pay mobile bill" to false
-            else -> "Pay bill" to false
+            MAINTENANCE.containsMatchIn(t) -> "Pay maintenance bill" to false
+            POSTPAID.containsMatchIn(t) -> MOBILE_BILL to false
+            else -> GENERIC_BILL to false
         }
-        val billish = BILL_WORD.containsMatchIn(t) || (named && DUE_WORD.containsMatchIn(t))
-        if (!billish) return null
-        // A generic "electricity bill" from a person is not a known provider; a board's name is.
-        val provider = broadband != null || dth != null || telecom != null ||
-            (ELECTRICITY.find(t)?.value?.lowercase()?.let { it != "electricity" && !it.endsWith(" bill") } ?: false) ||
-            (GAS.find(t)?.value?.lowercase()?.let { !it.endsWith(" bill") } ?: false)
-        return m.payment(title, provider = provider, amount = Amounts.due(t))
     }
 
     /** "Your appointment with Dr. Sharma … is confirmed for 14 Oct 2026 at 10:30 AM". Trusted senders only. */
@@ -275,13 +315,13 @@ object SuggestionExtractor {
         // "Book a slot" is a pitch, except after "due for service" where booking it is the task.
         if (NOT_BOOKED.containsMatchIn(m.text) && !SERVICE_DUE.containsMatchIn(m.text)) return Outcome.Reject
         val due = m.anchored(EVENT_ANCHOR, PAY_ANCHOR) ?: return null
-        val health = HEALTH.containsMatchIn(m.text) || HEALTH_PROVIDERS.findIn(m.text) != null
-        val title = appointmentTitle(m.text)
+        val lab = (HEALTH_PROVIDERS.findIn(m.text) ?: m.fromHint(HEALTH_PROVIDERS))?.name
+        val health = HEALTH.containsMatchIn(m.text) || lab != null
+        val title = appointmentTitle(m.text, lab)
         return m.found(title, TaskKind.TASK, if (health) Category.HEALTH else Category.PERSONAL, due, amount = null)
     }
 
-    private fun appointmentTitle(t: String): String {
-        val lab = HEALTH_PROVIDERS.findIn(t)?.name
+    private fun appointmentTitle(t: String, lab: String?): String {
         val doctor = DOCTOR.findAll(t).firstOrNull { !Regex("""(?i)^lal\b""").containsMatchIn(it.groupValues[1]) }
             ?.groupValues?.get(1)
             ?.split(' ')
@@ -347,21 +387,49 @@ object SuggestionExtractor {
         data object Reject : Outcome
     }
 
-    private class Message(val text: String, val today: LocalDate, val zone: ZoneId, val trusted: Boolean) {
+    /** [hint]: words naming the sender ([hintWords]), "" when there is no usable hint. */
+    private class Message(
+        val text: String,
+        val today: LocalDate,
+        val zone: ZoneId,
+        val trusted: Boolean,
+        val hint: String,
+    ) {
         val dates: List<DateHit> by lazy { DateFinder.find(text, today) }
 
-        fun anchored(vararg anchors: Regex): DateHit? = anchoredDate(text, dates, *anchors)?.hit
+        private val pastMessage: Boolean by lazy { hasPastWord(text) }
+
+        /** The brand the sender hint names, for when the text names none. Callers check the text first. */
+        fun fromHint(brands: List<Brand>): Brand? = if (hint.isEmpty()) null else brands.findIn(hint)
+
+        /**
+         * The anchored date ([anchoredDate]). A year-less date is normally put within the next ~10 months; after a
+         * past-tense anchor ("expired on 30 Dec", "was due on 05 Aug") it stays in the past instead, as it does when
+         * the message says something lapsed and the date is a recent one ("LIC lapsed, premium due on 10 Jul"). A
+         * past candidate is then dropped by [isCurrent].
+         */
+        fun anchored(vararg anchors: Regex): DateHit? {
+            val a = anchoredDate(text, dates, *anchors) ?: return null
+            val md = a.hit.monthDay ?: return a.hit
+            if (!a.hit.date.isAfter(today)) return a.hit
+            val past = DateFinder.lastOnOrBefore(today, md) ?: return a.hit
+            val recent = !past.isBefore(today.minusDays(RECENT_PAST_DAYS))
+            return if (a.past || (pastMessage && recent)) a.hit.copy(date = past) else a.hit
+        }
 
         /**
          * A bill-like candidate (BILL/BILLS) due on a [PAY_ANCHOR] date. Undated only for a trusted sender's
          * explicit "premium due"/"bill is due". An untrusted sender needs a [provider] or an [amount] and a date.
          */
-        fun payment(title: String, provider: Boolean, amount: String?): Outcome {
+        fun payment(title: String, provider: Boolean, amount: DueAmount?): Outcome {
             val due = anchored(PAY_ANCHOR)
             if (!trusted && (due == null || (!provider && amount == null))) return Outcome.Reject
+            if (amount?.nothingDue == true) return Outcome.Reject
             if (due == null) {
                 return if (STRONG_UNDATED.containsMatchIn(text)) {
-                    Outcome.Found(Candidate(title, TaskKind.BILL, Category.BILLS, dueAt = null, allDay = false, amount = amount))
+                    Outcome.Found(
+                        Candidate(title, TaskKind.BILL, Category.BILLS, dueAt = null, allDay = false, amount = amount?.display),
+                    )
                 } else {
                     Outcome.Reject
                 }
@@ -369,8 +437,12 @@ object SuggestionExtractor {
             return found(title, TaskKind.BILL, Category.BILLS, due, amount)
         }
 
-        /** The candidate due on [hit] (with the time written next to it, if any), or Reject if the date is implausible. */
-        fun found(title: String, kind: TaskKind, category: Category, hit: DateHit, amount: String?): Outcome {
+        /**
+         * The candidate due on [hit] (with the time written next to it, if any). Reject if the date is implausible or
+         * the amount says nothing is due (₹0, a credit balance).
+         */
+        fun found(title: String, kind: TaskKind, category: Category, hit: DateHit, amount: DueAmount?): Outcome {
+            if (amount?.nothingDue == true) return Outcome.Reject
             if (hit.explicitYear && hit.date.isBefore(today.minusDays(MAX_DAYS_PAST))) return Outcome.Reject
             if (hit.date.isAfter(today.plusDays(MAX_DAYS_AHEAD))) return Outcome.Reject
             val time = TimeFinder.near(text, hit)
@@ -381,7 +453,7 @@ object SuggestionExtractor {
                     category = category,
                     dueAt = dueAtMillis(hit.date, time, zone),
                     allDay = time == null,
-                    amount = amount,
+                    amount = amount?.display,
                 ),
             )
         }

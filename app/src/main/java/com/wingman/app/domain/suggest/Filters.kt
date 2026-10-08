@@ -10,6 +10,17 @@ private val OTP = Regex(
     I,
 )
 
+/**
+ * Safety footers ("Never share your OTP with anyone", "HDFC Bank never asks for your PIN") mention OTPs without
+ * being one. Taken out before the OTP check, unless the phrase itself holds a code ("Do not share OTP 4455").
+ */
+private val SAFETY_FOOTER = Regex(
+    """\b(?:never|do\s+not|don'?t|pls\s+do\s+not|please\s+do\s+not)\s+(?:ever\s+)?(?:share|disclose|reveal|give|tell)\b[^.!]{0,80}""" +
+        """|\b(?:never|will\s+never|does\s+not|doesn'?t|do\s+not)\s+(?:asks?|calls?)\b[^.!]{0,80}""",
+    I,
+)
+private val CODE_DIGITS = Regex("""\b\d{4,8}\b""")
+
 private val PROMO = Regex(
     """cash\s?back|\d\s*%\s*(?:off|cash|disc|extra|instant|back|savings?)|\b(?:up\s?to|flat)\s+\d+\s*%|\bdiscounts?\b|""" +
         """\boffers?\b|\bsale\b|\bdeals?\b|\bcoupons?\b|\bvouchers?\b|\bcongrat(?:ulation)?s\b|\byou(?:'ve|\s+have)\s+won\b|""" +
@@ -37,8 +48,27 @@ private val TRANSACTION = Regex(
         """\bhas\s+been\s+(?:received|processed|charged|completed)\b|""" +
         """(?:\bpayment|\bamount|\b(?:rs|inr)\.?|₹)[^.]{0,40}\breceived\b|\breceived\s+(?:rs|inr|₹|a\s+payment|payment|money)|""" +
         """(?:\b(?:rs|inr)\.?|₹)\s*[\d,.]+\s+sent\b|\bsent\s+(?:rs|inr|₹)|""" +
-        """\bavl\.?\s*bal|\bavbl\.?\s*bal|\bavailable\s+(?:bal|balance|limit)\b|\ba/c\s+bal\b|\bbal\s*[:\-]|\bbal\.?\s*(?:rs|inr)""" +
-        """|\bbounced?\b|\bdishono(?:u)?red\b|\breturned\s+unpaid\b""",
+        """\bbounced?\b|\bdishono(?:u)?red\b|\breturned\s+unpaid\b""",
+    I,
+)
+
+/**
+ * A balance or limit line: the tail of a debit/credit alert, but card statements quote the available limit too, so
+ * it only counts when nothing is said to be due.
+ */
+private val BALANCE = Regex(
+    """\bavl\.?\s*(?:bal|lmt|limit)|\bavbl\.?\s*bal|\bavailable\s+(?:credit\s+)?(?:bal|balance|limit)\b|\ba/c\s+bal\b|""" +
+        """\bbal\s*[:\-]|\bbal\.?\s*(?:rs|inr)""",
+    I,
+)
+private val DUE_WORDING = Regex("""\bdue\b|\bpayable\b|\bpay\s+(?:by|before)\b|\bexpir|\bvalid(?:ity)?\b""", I)
+
+/**
+ * Conditions and warnings about what might happen ("maintain balance to avoid bounce charges", "if payment is not
+ * received by 18 Oct"): taken out before the check, since they describe no payment that happened.
+ */
+private val CONDITIONAL = Regex(
+    """\bto\s+avoid\b[^.!]{0,60}|\b(?:if|in\s+case)\b[^.!]{0,60}?\bnot\b[^.!]{0,60}|\bin\s+case\s+of\s+non[- ]?payment\b[^.!]{0,60}""",
     I,
 )
 
@@ -49,14 +79,21 @@ private val DELIVERY = Regex(
 )
 
 internal object Filters {
-    fun isOtp(text: String): Boolean = OTP.containsMatchIn(text)
+    /** An OTP or other login code, safety footers aside. */
+    fun isOtp(text: String): Boolean {
+        val cleaned = SAFETY_FOOTER.replace(text) { if (CODE_DIGITS.containsMatchIn(it.value)) it.value else " " }
+        return OTP.containsMatchIn(cleaned)
+    }
 
     fun isPromo(text: String): Boolean = PROMO.containsMatchIn(text)
 
     /** A payment that already happened (debit/credit alerts, receipts, UPI), not one that is coming. */
     fun isPastTransaction(text: String): Boolean {
-        val cleaned = IGNORE_IF_PAID.replace(FUTURE_DEBIT.replace(text, " "), " ")
-        return TRANSACTION.containsMatchIn(cleaned)
+        var cleaned = FUTURE_DEBIT.replace(text, " ")
+        cleaned = IGNORE_IF_PAID.replace(cleaned, " ")
+        cleaned = CONDITIONAL.replace(cleaned, " ")
+        if (TRANSACTION.containsMatchIn(cleaned)) return true
+        return BALANCE.containsMatchIn(cleaned) && !DUE_WORDING.containsMatchIn(cleaned)
     }
 
     fun isDelivery(text: String): Boolean = DELIVERY.containsMatchIn(text)

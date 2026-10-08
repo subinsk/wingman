@@ -6,21 +6,20 @@ import java.net.URL
 import java.util.Locale
 
 /**
- * The one gate every outgoing request passes (v4). Wingman talks to nothing but Google's Gmail and OAuth endpoints,
- * over HTTPS, on the default port. The manifest's network security config enforces the same list at the platform
+ * The one gate every outgoing request passes (v4). Wingman talks to nothing but the Gmail API
+ * (`gmail.googleapis.com`), over HTTPS, on the default port. The manifest's network security config enforces the same list at the platform
  * level (no cleartext, and no trusted certificates for any other host); this is the code-level half, so a bug in
  * the client can't send a request somewhere else. Nothing outside `sync/gmail/` opens a connection
  * (`NoNetworkOutsideGmailTest` scans the sources). Plain Kotlin, unit tested.
  */
 object NetworkPolicy {
 
-    /** The hosts Gmail sync may reach. Keep in step with `res/xml/network_security_config.xml`. */
-    val ALLOWED_HOSTS: Set<String> = setOf(
-        "gmail.googleapis.com",
-        "oauth2.googleapis.com",
-        "www.googleapis.com",
-        "accounts.google.com",
-    )
+    /**
+     * The hosts Gmail sync may reach. Keep in step with `res/xml/network_security_config.xml`. Only the Gmail API:
+     * sign-in, tokens and revoking run inside Google Play services (its own process, over IPC), so Wingman itself
+     * never talks to Google's OAuth hosts.
+     */
+    val ALLOWED_HOSTS: Set<String> = setOf("gmail.googleapis.com")
 
     /** Why a URL was refused (for the exception message and tests). Null means it's allowed. */
     fun refusal(url: String): String? {

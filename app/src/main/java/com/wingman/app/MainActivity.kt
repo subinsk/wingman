@@ -6,21 +6,20 @@ import android.os.SystemClock
 import android.view.animation.PathInterpolator
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.compose.rememberNavController
 import com.wingman.app.reminders.BriefIntents
 import com.wingman.app.reminders.ReminderIntents
 import com.wingman.app.security.AppLock
@@ -30,6 +29,7 @@ import com.wingman.app.sync.gmail.GmailNotifier
 import com.wingman.app.ui.StartupGate
 import com.wingman.app.ui.components.AppMessages
 import com.wingman.app.ui.components.LocalAppMessages
+import com.wingman.app.ui.lock.LockGate
 import com.wingman.app.ui.lock.LockScreen
 import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.navigation.LaunchRequest
@@ -93,7 +93,8 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         // Home only marks the splash ready when it's the screen on top. A restored back stack (rotation, process
         // death) or a notification/widget launch may land elsewhere, so don't make those wait for the cap.
-        if (savedInstanceState != null || launchRequest.value != null) startupGate.markReady()
+        // A locked start shows the lock screen, not Home, so there's no data to wait for either.
+        if (savedInstanceState != null || launchRequest.value != null || appLock.locked.value) startupGate.markReady()
         // With the lock on, Recents shows a blank card (Android 13+); follow the switch.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
@@ -110,21 +111,36 @@ class MainActivity : FragmentActivity() {
             WingmanTheme {
                 // One snackbar queue for the app, held outside the composition so a rotation doesn't drop it.
                 CompositionLocalProvider(LocalAppMessages provides appMessages) {
-                    Box(Modifier.fillMaxSize()) {
-                        // The app stays composed under the lock (its back stack survives a relock), hidden from
-                        // TalkBack while locked. A notification or shared text waits until it's unlocked.
-                        Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    // The nav controller lives outside the gate, so the back stack (and its ViewModels) survives a
+                    // relock while the screens themselves aren't composed at all.
+                    val navController = rememberNavController()
+                    // Locking is instant (nothing of the app may show, not even for a fade); unlocking fades the
+                    // lock screen away.
+                    AnimatedContent(
+                        targetState = LockGate.showApp(locked),
+                        transitionSpec = {
+                            if (targetState) {
+                                EnterTransition.None togetherWith fadeOut(Motion.exit(Motion.MEDIUM))
+                            } else {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            }
+                        },
+                        label = "lockGate",
+                    ) { showApp ->
+                        if (showApp) {
+                            // A reminder tap, the widget, a shared text: pending until unlocked (LockGate).
                             WingmanNavHost(
-                                launchRequest = if (locked) null else request,
+                                navController = navController,
+                                launchRequest = LockGate.deliverable(locked, request),
                                 onLaunchHandled = { launchRequest.value = null },
                             )
-                        }
-                        AnimatedVisibility(
-                            visible = locked,
-                            enter = fadeIn(Motion.enter()),
-                            exit = fadeOut(Motion.exit(Motion.MEDIUM)),
-                        ) {
-                            LockScreen(error = error, onUnlock = ::unlock)
+                        } else {
+                            LockScreen(
+                                error = error,
+                                onUnlock = ::unlock,
+                                // Back leaves Wingman (to wherever the user came from), never into the app.
+                                onBack = { moveTaskToBack(true) },
+                            )
                         }
                     }
                 }

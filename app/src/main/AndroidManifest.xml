@@ -138,7 +138,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.service.notification.default_filter_types"
-                android:value="conversations|alerting" />
+                android:value="alerting|silent" />
             <meta-data
                 android:name="android.service.notification.disabled_filter_types"
                 android:value="ongoing" />
@@ -159,16 +159,21 @@
             android:name=".location.GeofenceBroadcastReceiver"
             android:exported="false" />
 
-        <!-- v3: Play services drops geofences on reboot, update and location off; these re-add them. -->
+        <!-- v3: Play services drops geofences on reboot and on every update; these re-add them (location coming
+             back on is a runtime receiver: PROVIDERS_CHANGED doesn't reach manifest receivers on API 26+). -->
         <receiver
             android:name=".location.GeofenceRescheduleReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.location.PROVIDERS_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- v3: a location reminder's "Next visit" button; our own PendingIntent only. -->
+        <receiver
+            android:name=".location.LocationActionReceiver"
+            android:exported="false" />
 
         <!-- WorkManager is configured by WingmanApp (HiltWorkerFactory): remove only its initializer,
              keeping the other androidx.startup initializers (lifecycle, emoji2, profile installer). -->

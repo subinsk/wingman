@@ -28,17 +28,34 @@ object EmbeddingText {
     /** Vectors are cut to this many dimensions (Matryoshka truncation) and re-normalised. */
     const val DIM = 256
 
-    /** What a task is indexed as: its title, category and notes ("Electricity bill. Bills. BESCOM a/c 1234"). */
+    /**
+     * What a task is indexed as: its title, category and notes ("Electricity bill. Bills. BESCOM a/c 1234"), cut to
+     * [MAX_TEXT_CHARS] ([fit]).
+     */
     fun document(task: Task): String {
         val parts = listOfNotNull(
             task.title.trim(),
             task.category.takeIf { it != Category.OTHER }?.label(),
-            task.notes?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_NOTES_CHARS),
+            task.notes?.trim()?.takeIf { it.isNotEmpty() },
         )
-        return DOCUMENT_PREFIX + parts.joinToString(". ")
+        return fit(DOCUMENT_PREFIX + parts.joinToString(". "))
     }
 
-    fun query(text: String): String = QUERY_PREFIX + text.trim()
+    fun query(text: String): String = fit(QUERY_PREFIX + text.trim())
+
+    /**
+     * At most [MAX_TEXT_CHARS] characters, cut at a word boundary when one is near. The engine takes 256 tokens; at
+     * worst about 2 characters per token for Hinglish or digits, so this stays inside it with the prefix.
+     */
+    fun fit(text: String): String {
+        if (text.length <= MAX_TEXT_CHARS) return text
+        val cut = text.take(MAX_TEXT_CHARS)
+        val space = cut.lastIndexOf(' ')
+        return if (space >= MAX_TEXT_CHARS - 40) cut.take(space) else cut
+    }
+
+    /** See [fit]. */
+    const val MAX_TEXT_CHARS = 480
 
     /** SHA-256 of the exact text embedded, hex. */
     fun hash(text: String): String =
@@ -47,8 +64,6 @@ object EmbeddingText {
 
     private fun Category.label(): String = name.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
 
-    /** The model's input is capped at 256 tokens; long notes add little to "which task is this". */
-    private const val MAX_NOTES_CHARS = 400
 }
 
 object Vectors {

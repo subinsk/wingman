@@ -1,9 +1,10 @@
 package com.wingman.app.location
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.location.LocationManager
+import android.net.Uri
 import android.util.Log
 import androidx.core.content.edit
 import com.google.android.gms.location.Geofence
@@ -11,6 +12,7 @@ import com.google.android.gms.location.GeofenceStatusCodes
 import com.google.android.gms.location.GeofencingEvent
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.LocationTrigger
+import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.location.FenceSpec
 import com.wingman.app.domain.location.shouldNotifyFence
 import com.wingman.app.reminders.ReminderNotifier
@@ -24,8 +26,8 @@ import javax.inject.Singleton
 
 /**
  * A geofence transition from Play services (only through [GeofenceManager]'s PendingIntent). Shows the task's
- * location reminder, with the same Done / Snooze 1h / Tomorrow 9 AM buttons as a time reminder. An error that
- * means location went off clears the registered set; the fences come back when it's on again.
+ * location reminder, with Done / Next visit / Tomorrow 9 AM. An error that means location went off clears the
+ * registered set; the fences come back when it's on again.
  */
 @AndroidEntryPoint
 class GeofenceBroadcastReceiver : BroadcastReceiver() {
@@ -53,32 +55,53 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
 }
 
 /**
- * Re-adds every geofence after Play services dropped them: boot, an app update (every sideloaded update wipes them),
- * and location being switched back on (PROVIDERS_CHANGED, allowed for manifest receivers).
+ * Play services drops every geofence on reboot and on each app update (every sideloaded update). The re-add runs in
+ * [GeofenceSyncWorker], not here: a receiver has a few seconds, and a sync cut between remove and add would leave
+ * nothing registered. (Location being switched back on is caught by a runtime receiver: manifest receivers don't get
+ * PROVIDERS_CHANGED on API 26+.)
  */
-@AndroidEntryPoint
 class GeofenceRescheduleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        Log.i(TAG, "Re-registering geofences after ${intent.action}")
+        GeofenceSyncWorker.enqueue(context, force = true)
+    }
+}
 
-    @Inject lateinit var manager: GeofenceManager
+/** "Next visit" on a location reminder: just clears it; the fence stays and fires on the next visit. */
+@AndroidEntryPoint
+class LocationActionReceiver : BroadcastReceiver() {
+
+    @Inject lateinit var notifier: ReminderNotifier
 
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Unit
-            LocationManager.PROVIDERS_CHANGED_ACTION -> {
-                val on = context.getSystemService(LocationManager::class.java)?.isLocationEnabled == true
-                if (!on) return
-            }
-            else -> return
-        }
-        Log.i(TAG, "Re-registering geofences after ${intent.action}")
-        runAsync { manager.reRegisterAll() }
+        if (intent.action != LocationIntents.ACTION_NEXT_VISIT) return
+        val taskId = intent.getLongExtra(LocationIntents.EXTRA_TASK_ID, 0L).takeIf { it > 0 } ?: return
+        Log.i(TAG, "Next visit for task $taskId")
+        notifier.cancel(taskId)
     }
+}
+
+object LocationIntents {
+    const val ACTION_NEXT_VISIT = "com.wingman.app.action.NEXT_VISIT"
+    const val EXTRA_TASK_ID = "taskId"
+
+    /** The "Next visit" button, unique per task through its data URI. */
+    fun nextVisit(context: Context, taskId: Long): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        0,
+        Intent(context, LocationActionReceiver::class.java)
+            .setAction(ACTION_NEXT_VISIT)
+            .setData(Uri.parse("wingman://next-visit/$taskId"))
+            .putExtra(EXTRA_TASK_ID, taskId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 }
 
 /** What a geofence transition does. */
 @Singleton
 class LocationReminderHandler @Inject constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     private val repository: TaskRepository,
     private val notifier: ReminderNotifier,
     private val widgetUpdater: WidgetUpdater,
@@ -88,7 +111,9 @@ class LocationReminderHandler @Inject constructor(
 
     /**
      * Shows task [taskId]'s location reminder if it still applies ([shouldNotifyFence]: open, that trigger, not
-     * snoozed, not fired in the last 30 minutes), then records it like a time reminder (which ends an elapsed snooze).
+     * snoozed, not fired in the last 30 minutes). The ping is recorded in prefs (the cooldown), **not** as the task's
+     * `lastRemindedAt`: a place reminder mustn't count as the time reminder and cancel a due-time one. Only a snooze
+     * that has ended is closed (`markReminded`, which puts the task back to ACTIVE).
      */
     suspend fun onTransition(taskId: Long, trigger: LocationTrigger) {
         val now = clock.millis()
@@ -98,11 +123,13 @@ class LocationReminderHandler @Inject constructor(
             Log.i(TAG, "Geofence $trigger for task $taskId ignored")
             return
         }
-        val shown = notifier.showLocation(task!!, trigger, clock.instant())
+        val shown = notifier.showLocation(task!!, trigger, clock.instant(), LocationIntents.nextVisit(context, taskId))
         prefs.edit { putLong(taskId.toString(), now) }
         Log.i(TAG, "Location reminder for task $taskId shown: $shown")
-        repository.markReminded(taskId, clock.instant())
-        widgetUpdater.refreshQuietly()
+        if (task.status == TaskStatus.SNOOZED) {
+            repository.markReminded(taskId, clock.instant())
+            widgetUpdater.refreshQuietly()
+        }
     }
 }
 

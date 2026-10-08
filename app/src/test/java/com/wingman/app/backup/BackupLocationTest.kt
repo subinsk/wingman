@@ -52,6 +52,21 @@ class BackupLocationTest {
     }
 
     @Test
+    fun `a suggestion task is exported as MANUAL with the detail, so older apps can read it`() {
+        val json = json()
+        assertTrue(json.contains("\"source\":\"MANUAL\""))
+        assertTrue(json.contains("\"sourceDetail\":\"SUGGESTION\""))
+        assertTrue(!json.contains("\"source\":\"SUGGESTION\""))
+        // This app restores the real source; a reader without the detail (an older app) sees MANUAL.
+        assertEquals(TaskSource.SUGGESTION, BackupFormat.decode(json.toByteArray()).second.tasks[0].source)
+        val withoutDetail = json.replace(",\"sourceDetail\":\"SUGGESTION\"", "")
+        assertEquals(TaskSource.MANUAL, BackupFormat.decode(withoutDetail.toByteArray()).second.tasks[0].source)
+        // An unknown detail from a future version falls back to the plain source.
+        val future = json.replace("\"sourceDetail\":\"SUGGESTION\"", "\"sourceDetail\":\"WATCH\"")
+        assertEquals(TaskSource.MANUAL, BackupFormat.decode(future.toByteArray()).second.tasks[0].source)
+    }
+
+    @Test
     fun `bad coordinates or trigger make the file Damaged`() {
         val cases = mapOf(
             "\"lat\":12.9716" to "\"lat\":95.0",

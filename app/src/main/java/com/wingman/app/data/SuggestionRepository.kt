@@ -71,7 +71,9 @@ class SuggestionRepository @Inject constructor(
         if (!candidate.isCurrent(now, zone)) return@withLock OfferResult.PAST
         if (dao.hasKey(sourceKey)) return@withLock OfferResult.SEEN_BEFORE
         val fingerprint = candidate.fingerprint(zone)
-        if (dao.hasFingerprint(fingerprint, now.minus(Duration.ofDays(DEDUPE_DAYS)).toEpochMilli())) {
+        // An undated nudge ("LIC premium due") repeats every cycle: only dedupe it over a shorter window.
+        val window = if (candidate.dueAt == null) UNDATED_DAYS else DEDUPE_DAYS
+        if (dao.hasFingerprint(fingerprint, now.minus(Duration.ofDays(window)).toEpochMilli())) {
             return@withLock OfferResult.SAME_AS_ANOTHER
         }
         val open = tasks.observeOpenTasks().first()
@@ -140,11 +142,11 @@ class SuggestionRepository @Inject constructor(
 
     /**
      * The form path: the user opened the suggestion in the task form (prefilled from [Suggestion.toTask]) and saved
-     * it as task [taskId]. Marks it ADDED.
+     * it as task [taskId]. Claims it as ADDED, but only if it's still NEW: **false** means it was already added (Add
+     * was tapped meanwhile, so [taskId] is a second task) or dismissed. The UI decides, e.g. deletes [taskId] with
+     * `TaskRepository.deleteIfUntouched` and says "That one was already on your list."
      */
-    suspend fun markAdded(id: Long, taskId: Long) {
-        dao.setStatus(id, SuggestionStatus.ADDED.name, taskId)
-    }
+    suspend fun markAdded(id: Long, taskId: Long): Boolean = acceptLock.withLock { dao.claimForTask(id, taskId) > 0 }
 
     /** "Not this one". True if it was NEW. [undoDismiss] puts it back. */
     suspend fun dismiss(id: Long): Boolean = dao.dismiss(id) > 0
@@ -156,12 +158,13 @@ class SuggestionRepository @Inject constructor(
 
     /**
      * Housekeeping (daily scan): NEW suggestions whose due day is over go, and history older than [HISTORY_DAYS]
-     * (longer than any rescan window, so a dismissed SMS can't come back).
+     * (longer than any rescan window, so a dismissed SMS can't come back). Undated NEW ones go after [UNDATED_DAYS].
      */
     suspend fun prune(zone: ZoneId = ZoneId.systemDefault()) {
         val now = clock.instant()
         val startOfToday = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
         dao.deleteExpired(startOfToday)
+        dao.deleteStaleUndated(now.minus(Duration.ofDays(UNDATED_DAYS)).toEpochMilli())
         dao.pruneHistory(now.minus(Duration.ofDays(HISTORY_DAYS)).toEpochMilli())
     }
 
@@ -181,6 +184,9 @@ class SuggestionRepository @Inject constructor(
     companion object {
         private const val TAG = "Suggestions"
         const val DEDUPE_DAYS = 45L
+
+        /** Undated suggestions: pruned after this, and deduped only over this window (the nudge comes back monthly). */
+        const val UNDATED_DAYS = 14L
         const val HISTORY_DAYS = 120L
         private const val MAX_ORIGIN = 60
     }

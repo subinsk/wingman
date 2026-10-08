@@ -164,6 +164,30 @@ class MorningBriefTest {
         assertEquals(at(8, 8), nextBriefAt(at(8, 8), kolkata, eight, lastPostedOn = null))
     }
 
+    // --- briefHandledDayOnChange ---
+
+    @Test
+    fun `switching on after today's time marks today handled, so a catch-up re-arm doesn't post it`() {
+        val enabledAt = at(8, 8, 30)
+        val handled = briefHandledDayOnChange(enabledAt, kolkata, eight)
+        assertEquals(LocalDate.of(2026, 10, 8), handled)
+        // App start, boot or the sweep re-arms with catch-up a little later: tomorrow, not now.
+        assertEquals(at(9, 8), nextBriefAt(at(8, 9), kolkata, eight, lastPostedOn = handled))
+        // Without the record, that re-arm would have posted it straight away (the bug).
+        assertEquals(at(8, 9), nextBriefAt(at(8, 9), kolkata, eight, lastPostedOn = null))
+    }
+
+    @Test
+    fun `a time still ahead today needs nothing recorded`() {
+        assertEquals(null, briefHandledDayOnChange(at(8, 7), kolkata, eight))
+        assertEquals(null, briefHandledDayOnChange(at(8, 7), kolkata, LocalTime.of(23, 59)))
+    }
+
+    @Test
+    fun `exactly at the time counts as passed`() {
+        assertEquals(LocalDate.of(2026, 10, 8), briefHandledDayOnChange(at(8, 8), kolkata, eight))
+    }
+
     // --- briefDelivery ---
 
     @Test

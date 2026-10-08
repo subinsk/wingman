@@ -118,6 +118,7 @@ class V3DebugReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "V3Debug"
-        const val TIMEOUT_MS = 120_000L
+        /** Under the ~10 s a broadcast may run (goAsync); slow commands (index, scan) are cut off, see the log. */
+        const val TIMEOUT_MS = 9_000L
     }
 }

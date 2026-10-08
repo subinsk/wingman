@@ -17,6 +17,7 @@ import com.wingman.app.sync.gmail.MessagePart
 import com.wingman.app.sync.gmail.NetworkPolicy
 import com.wingman.app.sync.gmail.PartBody
 import com.wingman.app.sync.gmail.SuggestionSink
+import com.wingman.app.sync.gmail.SyncCursor
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,9 +61,9 @@ class GmailDebugReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 withTimeoutOrNull(9_000) { run(cmd) } ?: Log.w(TAG, "gmail $cmd: timed out")
-                Log.i(TAG, "gmail $cmd → state=${controller.state.value} snapshot=${prefs.current}")
+                Log.i(TAG, redact("gmail $cmd → state=${controller.state.value} snapshot=${prefs.current}"))
             } catch (e: Exception) {
-                Log.e(TAG, "gmail $cmd failed", e)
+                Log.e(TAG, "gmail $cmd failed: ${e.javaClass.simpleName}")
             } finally {
                 pending.finish()
             }
@@ -122,7 +123,7 @@ class GmailDebugReceiver : BroadcastReceiver() {
                 Log.i(TAG, "gmail fake_sync offer $key: ${candidate.title} → $it")
             }
         }
-        val outcome = GmailSyncRun(api, sink, clock).run(lastSuccessAt = null)
+        val outcome = GmailSyncRun(api, sink, clock).run(SyncCursor())
         Log.i(TAG, "gmail fake_sync: $outcome")
     }
 
@@ -161,10 +162,19 @@ class GmailDebugReceiver : BroadcastReceiver() {
         }
     }
 
-    private companion object {
-        const val TAG = "WingmanDebug"
-        const val ACTION = "com.wingman.app.debug.GMAIL"
-        const val FAKE_EMAIL = "wingman.debug@example.com"
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    companion object {
+        private const val TAG = "WingmanDebug"
+        private const val ACTION = "com.wingman.app.debug.GMAIL"
+        private const val FAKE_EMAIL = "wingman.debug@example.com"
+
+        private val EMAIL = Regex("""[^\s,()=<>"]+@[^\s,()=<>"]+""")
+
+        /** Logcat is readable by adb and bug reports: account addresses are masked ("s…@gmail.com"). */
+        fun redact(line: String): String = EMAIL.replace(line) { m ->
+            val (user, domain) = m.value.substringBefore('@') to m.value.substringAfter('@')
+            "${user.take(1)}…@$domain"
+        }
+
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

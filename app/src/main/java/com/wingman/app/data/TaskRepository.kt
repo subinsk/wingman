@@ -270,7 +270,11 @@ class TaskRepository @Inject constructor(
                 mode = mode,
                 now = clock.millis(),
             )
-            if (mode == RestoreMode.REPLACE) taskDao.deleteAll() // completions go with them (cascade)
+            if (mode == RestoreMode.REPLACE) {
+                taskDao.deleteAll() // completions and embeddings go with them (cascade)
+                // Suggestions have no foreign key; their task ids would point at the restored tasks that reuse them.
+                database.suggestionDao().unlinkAllTasks()
+            }
             if (plan.replaceLog) logDao.deleteAll()
             val newIds = HashMap<Long, Long>()
             plan.tasks.forEach { task ->

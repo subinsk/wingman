@@ -9,17 +9,23 @@ import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Completion
 import com.wingman.app.domain.DraftError
 import com.wingman.app.domain.DraftWarning
+import com.wingman.app.domain.LocationTrigger
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskSource
 import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.toNewTask
 import com.wingman.app.domain.validateDraft
 import com.wingman.app.domain.withDraft
+import com.wingman.app.location.GeofenceManager
+import com.wingman.app.location.LocationHelper
+import com.wingman.app.location.LocationPermissionState
 import com.wingman.app.ui.components.AppMessages
 import com.wingman.app.ui.format.doneLabel
 import com.wingman.app.ui.format.historyLine
 import com.wingman.app.ui.navigation.TaskEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +36,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -59,7 +66,35 @@ data class TaskEditUiState(
      * form now holds the user's edits on top of the latest version, to check and save again.
      */
     val conflict: Boolean = false,
+    /** Why the place can't be saved: "invalid coordinates" as soon as it's typed, "needs coordinates" after Save. */
+    val placeError: PlaceError? = null,
+    /** The location permission, re-read on resume and after each request; null until first read. */
+    val locationPermission: LocationPermissionState? = null,
+    /** Android's name for the background option ("Allow all the time"), for the explainer. */
+    val backgroundOptionLabel: String = "Allow all the time",
+    /** "Use my current location": finding, or why it didn't work. */
+    val locate: LocateStatus = LocateStatus.IDLE,
 )
+
+/** Where "Use my current location" stands. */
+enum class LocateStatus {
+    IDLE,
+
+    /** "Finding you…" (up to about 17 s). */
+    FINDING,
+
+    /** No fix in time. */
+    NO_FIX,
+
+    /** Location is switched off on the phone. */
+    LOCATION_OFF,
+
+    /** Only approximate location was allowed: too rough to pin a place on. */
+    APPROXIMATE_ONLY,
+
+    /** Location permission was refused. */
+    DENIED,
+}
 
 /** One-shot results that close the screen. */
 enum class TaskEditResult { SAVED, DELETED }
@@ -75,6 +110,8 @@ class TaskEditViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val clock: Clock,
     private val messages: AppMessages,
+    private val locationHelper: LocationHelper,
+    private val geofences: GeofenceManager,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TaskEditRoute>()
@@ -103,8 +140,15 @@ class TaskEditViewModel @Inject constructor(
 
     private val flags = combine(loaded, missing, showErrors, busy, conflict) { l, m, e, b, c -> Flags(l, m, e, b, c) }
 
+    private val permission = MutableStateFlow<LocationPermissionState?>(null)
+    private val backgroundLabel = MutableStateFlow("Allow all the time")
+    private val locate = MutableStateFlow(LocateStatus.IDLE)
+    private var locateJob: Job? = null
+
+    private val place = combine(permission, backgroundLabel, locate) { p, label, l -> PlaceFlags(p, label, l) }
+
     val uiState: StateFlow<TaskEditUiState> =
-        combine(form, flags, completions, original) { form, flags, completions, original ->
+        combine(form, flags, completions, original, place) { form, flags, completions, original, place ->
             val zone = ZoneId.systemDefault()
             val now = clock.instant()
             val today = now.atZone(zone).toLocalDate()
@@ -123,6 +167,10 @@ class TaskEditViewModel @Inject constructor(
                 history = completions.map { historyLine(it, today, zone) },
                 busy = flags.busy,
                 conflict = flags.conflict,
+                placeError = form.placeError?.takeIf { flags.showErrors || it == PlaceError.INVALID_COORDINATES },
+                locationPermission = place.permission,
+                backgroundOptionLabel = place.backgroundLabel,
+                locate = place.locate,
             )
         }.stateIn(
             viewModelScope,
@@ -134,6 +182,10 @@ class TaskEditViewModel @Inject constructor(
     val results: Flow<TaskEditResult> = _results.receiveAsFlow()
 
     init {
+        refreshLocationPermission()
+        viewModelScope.launch {
+            backgroundLabel.value = withContext(Dispatchers.Default) { locationHelper.backgroundOptionLabel() }
+        }
         if (!isNew) {
             viewModelScope.launch {
                 val task = repository.get(route.taskId)
@@ -165,12 +217,91 @@ class TaskEditViewModel @Inject constructor(
 
     fun setMonthlyLast(last: Boolean) = updateForm { it.withMonthlyLast(last, today()) }
 
+    // ---- Place (v3 location reminders) ----
+
+    fun setPlaceLabel(text: String) = updateForm { it.withPlaceLabel(text) }
+
+    fun setCoordinatesText(text: String) {
+        if (locate.value != LocateStatus.FINDING) locate.value = LocateStatus.IDLE
+        updateForm { it.withCoordinatesText(text) }
+    }
+
+    fun setRadius(meters: Int) = updateForm { it.withRadius(meters) }
+
+    fun setTrigger(trigger: LocationTrigger) = updateForm { it.withTrigger(trigger) }
+
+    /** "Remove place": all five fields cleared (saved with the form). A search in progress is dropped. */
+    fun removePlace() {
+        locateJob?.cancel()
+        locate.value = LocateStatus.IDLE
+        updateForm { it.withoutPlace() }
+    }
+
+    /**
+     * Re-reads the location permission (on resume: it can change in Settings while the form is open). A change lets
+     * the geofences catch up straight away.
+     */
+    fun refreshLocationPermission() {
+        viewModelScope.launch {
+            val before = permission.value
+            val state = readPermission()
+            permission.value = state
+            // The first read only fills the state in; a later change came from Settings.
+            if (before != null && state != before && state != LocationPermissionState.NONE) {
+                launch(Dispatchers.IO) { geofences.syncNow() }
+            }
+        }
+    }
+
+    /**
+     * After a location permission request (either step). Re-reads the state, lets the geofences catch up (a place saved
+     * earlier may now be registered) and, when the request came from "Use my current location", carries on with it.
+     */
+    fun onLocationPermissionResult(thenLocate: Boolean) {
+        viewModelScope.launch {
+            val state = readPermission()
+            permission.value = state
+            if (state != LocationPermissionState.NONE) launch(Dispatchers.IO) { geofences.syncNow() }
+        }
+        if (thenLocate) useCurrentLocation()
+    }
+
+    /**
+     * "Use my current location", once precise location is allowed (the screen asks first). Fills in the coordinates
+     * (and the default radius and trigger); a missing fix says so and leaves the place as it was.
+     */
+    fun useCurrentLocation() {
+        if (locate.value == LocateStatus.FINDING) return
+        locateJob = viewModelScope.launch {
+            val state = readPermission()
+            permission.value = state
+            when {
+                state == LocationPermissionState.NONE -> locate.value = LocateStatus.DENIED
+                state == LocationPermissionState.APPROXIMATE -> locate.value = LocateStatus.APPROXIMATE_ONLY
+                !withContext(Dispatchers.Default) { locationHelper.locationEnabled() } -> locate.value = LocateStatus.LOCATION_OFF
+                else -> {
+                    locate.value = LocateStatus.FINDING
+                    val fix = locationHelper.currentLocation()
+                    if (fix == null) {
+                        locate.value = LocateStatus.NO_FIX
+                    } else {
+                        locate.value = LocateStatus.IDLE
+                        updateForm { it.withCoordinates(fix.latitude, fix.longitude) }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun readPermission() = withContext(Dispatchers.Default) { locationHelper.permissionState() }
+
     fun save() {
         if (busy.value || !loaded.value) return
         val now = clock.instant()
-        val draft = form.value.toDraft()
+        val current = form.value
+        val draft = current.toDraft()
         val validation = validateDraft(draft, now, ZoneId.systemDefault())
-        if (!validation.isValid) {
+        if (!validation.isValid || current.placeError != null) {
             showErrors.value = true
             return
         }
@@ -178,7 +309,8 @@ class TaskEditViewModel @Inject constructor(
         conflict.value = false
         viewModelScope.launch {
             if (isNew) {
-                val task = draft.toNewTask(validation, now)
+                // The draft doesn't carry the place; the form puts its five fields on the new task.
+                val task = current.applyPlaceTo(draft.toNewTask(validation, now))
                 // Opened from an AI card's Edit: still the AI's task, with the sentence it came from.
                 val id = repository.add(route.sourceText?.let { task.copy(source = TaskSource.AI, sourceText = it) } ?: task)
                 // The Chat card that opened the form says "Saved from the form." itself.
@@ -193,7 +325,8 @@ class TaskEditViewModel @Inject constructor(
                 return@launch
             }
             // Applied to the row as it is now, in one transaction, and refused if it changed since it was loaded.
-            when (val result = repository.edit(base.id, base.updatedAt) { it.withDraft(draft, validation, now) }) {
+            // withDraft keeps the row's place as it was, so the form's place (set, changed or removed) goes on after it.
+            when (val result = repository.edit(base.id, base.updatedAt) { current.applyPlaceTo(it.withDraft(draft, validation, now)) }) {
                 is EditResult.Saved -> {
                     val change = result.change
                     messages.showUndo(SAVED) { repository.revert(change.before, change.after) != null }
@@ -202,7 +335,7 @@ class TaskEditViewModel @Inject constructor(
                 is EditResult.Changed -> {
                     // Keep what the user changed, take everything else from the latest row, and let them look first.
                     val zone = ZoneId.systemDefault()
-                    setForm(form.value.mergedOnto(TaskForm.from(base, zone), TaskForm.from(result.current, zone)))
+                    setForm(current.mergedOnto(TaskForm.from(base, zone), TaskForm.from(result.current, zone)))
                     original.value = result.current
                     conflict.value = true
                     busy.value = false
@@ -239,6 +372,12 @@ class TaskEditViewModel @Inject constructor(
             }
         }
     }
+
+    private data class PlaceFlags(
+        val permission: LocationPermissionState?,
+        val backgroundLabel: String,
+        val locate: LocateStatus,
+    )
 
     private data class Flags(
         val loaded: Boolean,

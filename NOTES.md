@@ -684,6 +684,80 @@ show the confirmation card for every action.
 - Settings → Accessibility → Remove animations: everything still works, nothing loops.
 - Long-press the home screen → Wallpaper & style → Themed icons: Wingman's icon turns into the line-art head.
 
+## Phase C2 decisions (v2 and v4 in the UI)
+
+- **Voice** (Chat, and Home's mic opens Chat already listening, `ChatRoute(voice = true)`, consumed once like the
+  focus request): the mic sits next to Send (disabled without a model and while a message is being parsed). The
+  first tap asks for `RECORD_AUDIO`; a refusal becomes a Wingman bubble ("I need the microphone to listen. Your voice
+  stays on the phone…") with **Allow the microphone** (asks again while Android still lets it, else opens the app's
+  settings). While recording, the input bar slides into a **voice bar**: cancel (X), a level meter from
+  `VoiceRecorder.level` and "Listening… 0:04 / 0:30", and a violet **stop** button with a halo that breathes and
+  grows with the voice (still with "Remove animations"). It stops by itself on a pause, after 8 s of nothing or at
+  30 s (the recorder's rules). Then "Transcribing…" (spinner), then the transcript goes **into the input bar**
+  (focused, cursor at the end, up to four lines) with "From voice, check it before sending." above it. It is **never
+  sent by itself**: real Gemma audio tests showed near-misses ("pay" for "paid", "do" for "due", "card" for
+  "curd"), and "pay"/"paid" flips a completion into a new task. When the user taps Send (after any edit) it goes
+  through `ChatController.send(text, fromVoice = true)`, so the bubble says "from voice" with a mic; every hint,
+  guard and confirmation card applies. Errors (`voiceFailure`, unit tested): nothing heard ("I didn't catch
+  anything. Try again?") / a timeout → bubble with **Try again**; no audio in the model, backgrounded, stuck → the
+  engine's message; anything else → plain words; every one also offers **Type instead**. Leaving the screen (ON_STOP) throws a recording away. The widget's "+" stays "+".
+- **Share:** `ShareIntents.takeSharedMessage` in `MainActivity.handleIntent` → `LaunchRequest.ChatWithMessage` → a
+  new Chat entry with the text sent (cards still ask before anything is saved). The morning brief's tap
+  (`BriefIntents.isOpenHome`) pops back to Home; Gmail's re-consent notification opens Settings scrolled to Gmail
+  (`SettingsRoute(section = "gmail")`, `BringIntoViewRequester`).
+- **App lock:** `MainActivity` is a `FragmentActivity`. When `AppLock.locked`, a lock screen (avatar, "Wingman is
+  locked", **Unlock**, the prompt's error under it) covers the app; the app stays composed underneath (so a relock
+  after a minute in the background keeps the back stack) but is hidden from TalkBack, and launch requests (a shared
+  text, a reminder tap) wait until it's unlocked. The prompt opens by itself once per lock on resume; after a cancel it
+  waits for Unlock (a PIN prompt pauses and resumes the activity, so re-prompting on resume would loop). Recents
+  follows `AppLock.enabled` (`applyRecentsPolicy`). Settings → App lock: turning it on or off asks for the
+  fingerprint/PIN first; no screen lock → explained, with **Set up a screen lock**.
+- **Settings** sections, in order: AI model, Morning brief (switch, time row with a clock-face picker, a warning with
+  **Turn on notifications** when they're off), Backup & restore, App lock, Gmail, Developer. Rows: `SwitchRow` (the
+  whole row toggles, one TalkBack node), `ValueRow`, `SettingsNote`.
+- **Backup & restore** (`BackupViewModel`; writes and restores run in `AppScope`, so leaving Settings can't cut a
+  restore off): **Export a backup** → passphrase twice with a strength hint (`passphraseStrength`, minimum 8, tested),
+  "Include the AI log", or **Export without a passphrase** after a warning → the system's save picker
+  (`wingman-backup-<date>.wgmx` / `.json`) → "Encrypting your backup…" → "Saved 23 tasks, locked with your
+  passphrase." **Restore** → the file picker → locked? the passphrase dialog (a wrong one keeps it open with the
+  message) → "Restore this backup? 23 tasks, saved Thu 8 Oct" with **Merge** (recommended) / **Replace everything**
+  (second confirm) → "Added 3 tasks, 20 were already here." Every `BackupException` message is shown as is.
+  Passphrases are char arrays wiped after use and never put in saved state (the text fields' strings can't be wiped;
+  they're dropped when the dialog closes).
+- **Gmail** (`GmailViewModel` over `GmailSyncController`, sign-in in `AppScope`): the privacy copy and the weekly
+  sign-in note always; Connect Gmail / "Waiting for Google…" / "Connected as …" with the **Gmail sync** switch, "Last
+  checked 5 min ago · found 2 new" (`gmailStatusLine`, tested), **Sync now** (spinner while syncing), **Sign out**
+  (confirmed); the re-consent state with **Sign in again**; not-configured and error states with **Try again**.
+- **Debug:** "Post morning brief now" (`MorningBriefWorker.runNow`).
+- **"Wingman noticed" on Home** (v3/v4, `SuggestionRepository.observeNew()`): shown only when something is waiting,
+  after the briefing, drawn as one card of lazy items (rows fade in and out, others slide). Each row: the source's icon
+  tile (mail, SMS, bell, calendar), the title, "From Gmail · Airtel · Due Sun 18 Oct · ₹499" (`toNoticedRow`,
+  tested), tap to show the source text, **Add** (`accept`, "Added. I'll remind you." + Undo → `undoAccept`) and a
+  dismiss (✕, "Okay, I'll leave that one." + Undo → `undoDismiss`), both in `AppScope`. A count badge on the header.
+  Not done: the checklist's optional **Edit** (form prefilled from `toTask`, then `markAdded`).
+- **Chat memory** (v3): `ChatController` takes a `MemoryHook` (`MemoryAnswerer` in the app). A history question
+  ("when did I last pay electricity?") skips the model, gets the answerer's text (or "I can't find that in what
+  you've ticked off so far…"), and is logged as `answered:memory`. It works without a model: a route message that's a
+  history question is sent even when the model isn't imported. Home shows the chip "When did I last pay
+  electricity?".
+- **Settings → What Wingman notices** (v3): the privacy line; Notifications (switch, enabled once access is on;
+  **Turn on access** / **App info** with the "Allow restricted settings" path; the app scope as two chips); SMS and
+  Calendar switches that ask for the permission first, then scan once (`SuggestionScanWorker.runNow`); a refusal shows
+  the restricted-settings explainer with **Open App info**; **Scan now**. Re-checked on resume.
+- **Task form "Place" row** (v3 location reminders), after "Remind me": "None" / "Not set yet" / "At DMart · when I
+  arrive". Expanded: a name, **Use my current location** ("Finding you…"; no fix, location off, only approximate and
+  refused each say what to do), a coordinates field (`parseCoordinates`, red once you leave it or tap Save), radius
+  chips 100 / 150 / 300 / 500 m, **When I arrive / When I leave**, **Remove place** (clears all five fields). A name
+  without coordinates blocks Save. `TaskForm` carries the five fields plus the typed coordinates; `applyPlaceTo` puts
+  them on the task after `toNewTask` or inside the `repository.edit` transaction; `mergedOnto` treats the place as one
+  unit. A permission card under the row whenever a place is set and location isn't "all the time": NONE → Allow
+  location, APPROXIMATE → Allow precise location, FOREGROUND → the "'Allow all the time'" explainer, then
+  `BACKGROUND` on its own; once Android stops asking, the button opens App info. After a grant, `GeofenceManager
+  .syncNow()`. Task list rows show "At DMart · when you arrive". Tests: `PlaceFormTest` (25).
+- **Settings → AI model:** a third row "Search by meaning" (EmbeddingGemma 2): on the phone / not imported, Remove
+  (confirmed: "goes back to matching titles"), "Switched off after a crash" with **Reset** (`resetCrashGuard`). The
+  existing Import button takes the file (the importer recognises it).
+
 ## v2 core (backend; the UI is wired separately)
 
 Voice input, share-sheet capture, morning brief, encrypted backup and the app lock, as backend APIs. No existing
@@ -695,14 +769,29 @@ screen was changed; the **UI integration checklist** at the end of this section 
   PCM16 at **16 kHz**; if that won't open, **48 kHz then 44.1 kHz** with a windowed-sinc `Resampler` to 16 kHz at
   the end. Stops by itself (`SpeechDetector`, an RMS VAD on 20 ms frames with an adaptive noise floor) after
   **1.5 s of quiet once ≥ 300 ms of speech was heard**, after **8 s with no speech**, or at **30 s**; `stop()` keeps
-  what was said; cancelling the caller discards it. The clip is a complete WAV (`WavWriter`, 44-byte header).
+  what was said; cancelling the caller discards it. A Stop tapped up to 2 s *before* `record()` gets going is kept
+  (`StopLatch`): that call returns an empty STOPPED clip without opening the mic; an older tap is ignored. The clip is a complete WAV (`WavWriter`, 44-byte header).
   Foreground only (no microphone FGS; Android gives background apps silence anyway). Errors:
   `MicPermissionException`, `VoiceRecordException` (busy mic, …), messages fit to show.
 - **`VoiceParser`**: two steps, sturdier with a 2B model than JSON straight from audio. `suspend transcribe(wav):
   String` asks Gemma "Transcribe exactly what is said…" (Hinglish in Latin letters, so the text pipeline's hints
   match), then `cleanTranscript` drops labels, quotes, fences and no-speech remarks and caps at 500 characters.
   The UI then **sends the transcript as an ordinary chat message** (all v4 hints, guards, validation and cards
-  apply unchanged). `parse(wav, context)` does both steps. Throws `NoSpeechException` ("I didn't catch anything…"),
+  apply unchanged).
+  - **Silence never reaches the model.** On a silent clip E2B answered "Okay, I'm ready." and E4B invented "buy
+    milk" (laptop check, `wingman-dev/ai/README.md` → Voice check). `transcribe` refuses a clip whose peak is under
+    500/32767 or whose RMS is under 100 (`isSilent`) with `NoSpeechException`, and `cleanTranscript` also drops
+    assistant-style replies ("Okay, I'm ready", "I'm listening", "Please provide the audio", "None", `NO_SPEECH`).
+  - **Prompt:** "…Write numbers, dates and times in digits, like 5th, 12th, 6 pm. … If no words are spoken, reply
+    exactly: NO_SPEECH" (the model never replies empty; "the fifth" isn't read by the v4 date grammar).
+  - `cleanTranscript` turns "6 p.m." / "7:30 A.M." into "6 pm" / "7:30 am", only right after a digit (so initials
+    like "A. Mehta" stay).
+  - **Voice model:** voice uses whichever model is active. E2B is the better voice model (laptop: 2.6 s vs 5.6 s
+    per clip, 2.0 vs 3.5 GB peak, transcripts as good or better) and is the default. Forcing E2B for voice while E4B
+    is the text model isn't done: it would mean unloading E4B, loading E2B for the clip, then reloading E4B for the
+    parse, which costs more time and memory than it saves. Settings could say "Voice works best with E2B".
+  - Near-words are acoustic ("due" heard as "do", "paid" as "pay"), and "pay" for "paid" turns a completion into a
+    new task, so the UI may prefer to put the transcript in the input bar for a quick look before sending. `parse(wav, context)` does both steps. Throws `NoSpeechException` ("I didn't catch anything…"),
   `AudioUnsupportedException`, or the usual `AiUnavailableException` kinds (timeout, backgrounded, stuck).
 - **Engine:** `ModelManager.generateAudio(prompt, wav)` (additive) on the same llm thread and lock, with the same
   per-backend timeouts, `GuardedCall` cancel, background stop and stuck detection as text. The engine is now
@@ -737,7 +826,8 @@ screen was changed; the **UI integration checklist** at the end of this section 
   Evening). `nextBriefAt` picks the alarm time (below).
 - **`BriefSettings`** (SharedPreferences `morning-brief`, the `AiSettings` pattern): `enabled` (**off by
   default**), `time` (**08:00**), `setEnabled`, `setTime`; each re-arms or cancels the alarm. Turning it on (or
-  moving the time) after today's time starts tomorrow, no instant brief.
+  moving the time) after today's time starts tomorrow, no instant brief, and that is *stored* (today recorded as
+  handled, `briefHandledDayOnChange`), so a later catch-up re-arm (app start, boot, sweep) can't post it anyway.
 - **Alarm:** one **non-wakeup exact** alarm (`setExact(RTC)`, like the widget's), chosen over WorkManager periodic
   timing. Awake, it fires on time; in Doze it fires the moment the phone wakes (when the brief is worth reading),
   and it never wakes the phone for a low-importance notification. `MorningBriefReceiver` enqueues
@@ -773,7 +863,12 @@ screen was changed; the **UI integration checklist** at the end of this section 
   are assigned and history follows. **Replace** deletes all tasks (history cascades) and inserts the backup with
   its ids; the action log is replaced only if the backup has one. Because replace reuses ids for other tasks, shown
   reminders and remembered catch-up times are cleared first (`TaskStateReset`, bound to the reminder scheduler), so
-  an old notification's Done can't act on a new task. Either way restored tasks get
+  an old notification's Done can't act on a new task. For the same reason the replace transaction unlinks every
+  suggestion from its task (`suggestions.taskId` has no foreign key; the suggestion keeps its status).
+- **Reading a file:** the first 64 bytes must look like a backup (the `WGMX` magic, or `{` after an optional BOM and
+  whitespace) before the rest is read, so a video picked by mistake is refused at once ("That file isn't a Wingman
+  backup."); a file is never read past **8 MB** ("far too big"), and an out-of-memory while reading becomes the
+  same plain error. Either way restored tasks get
   `lastRemindedAt = now` (old misses aren't all caught up a minute later), then one `TaskChange.All` re-arms every
   reminder and redraws the widget. Plain JSON exports are readable by anything; that's the user's choice.
 
@@ -1050,6 +1145,15 @@ screen was changed; the **UI integration checklist** at the end of this section 
     set-test-provider-location gps|network`) worked: moving into the 150 m circle fired ENTER within seconds →
     "You're at DMart" with Done / Snooze 1h / Tomorrow 9 AM (`D:\wingman-dev\screenshots\v3-location-reminder*.png`).
   - **Done** from the shade completed the task, cleared the notification, and the fence was removed.
+  - A LEAVE task: moving out of the circle → "Leaving Home?" (`v3-location-leave.png`).
+  - `adb install -r` → MY_PACKAGE_REPLACED → "Re-registering geofences", 1 registered. A cold boot logged the
+    BOOT_COMPLETED re-registration.
+- **Cleanup afterwards:**
+  - The test tasks (16–18), the suggestions and the local "v3test" calendar were deleted.
+  - The mock providers and the shell's mock-location appop were reset.
+  - Notification-listener access was disallowed, and SMS, calendar and location were revoked, so the permission flows
+    can be tried from scratch.
+  - The embedding model stays in `files/models/` for the UI work.
 - **Embeddings:** the real model was pushed with `run-as` (sha matches). It indexed 13 tasks; the searches and
   memory answers are quoted above.
   - "when did I last pay airtel?" fell below 0.80 semantically and was answered by the title fallback ("You last paid
@@ -1062,6 +1166,56 @@ screen was changed; the **UI integration checklist** at the end of this section 
   adb shell am broadcast -n com.wingman.app/com.wingman.app.debugtools.V3DebugReceiver -a com.wingman.app.debug.V3 --es cmd suggestions
   ```
 
+**v3 review fixes** (these supersede the matching points above):
+- **Listener:**
+  - Package visibility (API 30+) hides other apps from `getApplicationInfo`. The category and the app's name now come
+    from the ApplicationInfo the system puts in each notification's extras (`android.appInfo`).
+  - "Is it social" is only checked in all-apps mode.
+  - Everything past the cheap checks runs off the binder thread.
+  - Filter types: `alerting|silent` (bank nudges are often silent), not `conversations`.
+- **Undated suggestions** ("LIC premium due"):
+  - NEW ones are pruned 14 days after they were first seen.
+  - Their fingerprint dedupe only looks back 14 days.
+  - An undated notification is keyed by the day it was posted, so next month's nudge comes through.
+- **Fingerprint:** with an amount it's kind + due day + amount ("BILL|2026-10-18|499"), so the SMS ("Pay bill") and
+  the app ("Pay Airtel bill") give one suggestion. The extractor also takes a sender or app hint for the brand.
+- **Calendar:** NEW suggestions of moved or deleted instances are forgotten *before* offering, so a same-day move
+  isn't blocked by its old row.
+- **`markAdded(id, taskId)` now returns Boolean:** it claims the row only if it's still NEW. False means Add was
+  tapped meanwhile, so the form made a second task.
+- **Start-up scan:** at most every 6 hours per source (`shouldScanOnStart`), since receiver, geofence and alarm cold
+  starts are frequent. The daily worker is unchanged.
+- **Index:**
+  - A text the engine refuses is stored as a skip (its hash, `dim = 0`, no vector) and the run goes on. It isn't
+    retried until the text changes, and search ignores it.
+  - If every text in a batch fails, the run stops (engine trouble) and a later run retries.
+  - Texts are cut to 480 characters at a word boundary (token-safe for 256 tokens).
+  - A task deleted mid-run (foreign-key error) is skipped.
+  - Requests use APPEND_OR_REPLACE, but nothing is added when a run is already waiting to start.
+- **Geofences:**
+  - Cold start forces a re-add only when the PendingIntent sentinel is gone (reboot, force-stop), otherwise a plain
+    sync.
+  - Boot and package replaced → `GeofenceSyncWorker` (forced), not inside the receiver.
+  - A forced sync always removes by PendingIntent, so strays prefs don't know about go too.
+  - Failures and TOO_MANY → the worker retries, forced, with backoff, 5 attempts.
+  - Location coming back on: a runtime PROVIDERS_CHANGED receiver while the process lives (manifest receivers don't
+    get it on API 26+), plus a plain sync on every return to the foreground.
+  - The daily reminder sweep forces a re-add.
+  - `onPermissionChanged()` is for the UI after a grant.
+  - Whether a change matters is decided under the lock, and a delete always syncs (an Undo right after an add can't
+    leave a fence).
+- **Location reminder buttons:**
+  - **Done / Next visit / Tomorrow 9 AM.** "Next visit" just clears it; the fence fires next time. There's no "Snooze
+    1h": an hour later you're rarely still there.
+  - An undated snoozed task now gets one alarm at its snooze time (`reminderPlan`), and `getOpenDated` includes
+    undated snoozed tasks, so "Tomorrow 9 AM" ends.
+  - An elapsed snooze no longer sorts a fence first (`fenceDue`).
+  - A location ping is recorded in prefs (the 30-minute cooldown) and **doesn't** set `lastRemindedAt`, so it can't
+    cancel a due-time reminder. `markReminded` only runs to end an elapsed snooze.
+- **Backup:** a SUGGESTION task is exported as `source = MANUAL` plus `sourceDetail = SUGGESTION`. Older apps read it
+  as manual, instead of rejecting the file; this app restores the detail.
+- The debug receiver is capped at 9 s (the broadcast limit).
+
 ### v3 UI integration checklist (for the UI integrator)
 
 1. **"Wingman noticed" on Home** (the mockup's hidden section). Collect `SuggestionRepository.observeNew()`.
@@ -1069,7 +1223,9 @@ screen was changed; the **UI integration checklist** at the end of this section 
      line ("From AX-AIRTEL", "From Airtel Thanks", "From your calendar") and the `snippet` (expandable).
    - Buttons:
      - **Add**: `accept(id)`, then a snackbar "Added. I'll remind you." with Undo → `undoAccept(id, taskId)`.
-     - **Edit**: open the form prefilled from `suggestion.toTask(now)`; on save, call `markAdded(id, taskId)`.
+     - **Edit**: open the form prefilled from `suggestion.toTask(now)`; on save, call `markAdded(id, taskId)`. If it
+       returns **false** (Add was tapped meanwhile, or the item was dismissed), delete the form's task with
+       `TaskRepository.deleteIfUntouched(taskId)` and say "That one was already on your list."
      - **Dismiss**: `dismiss(id)`, Undo → `undoDismiss(id)`.
    - A badge or count: `observeNewCount()`. Inject the repository into `HomeViewModel` (it's a `@Singleton`).
 2. **Settings → "Wingman noticed" sources:**
@@ -1092,8 +1248,8 @@ screen was changed; the **UI integration checklist** at the end of this section 
      `copy`, but the form must copy them in and out, and "Remove place" clears all five.
    - **Permission flow:** `LocationHelper.permissionState()`. NONE / APPROXIMATE → request `LocationHelper.FOREGROUND`.
      FOREGROUND → an explainer ("To remind you when you get there, Android needs location set to
-     '${backgroundOptionLabel()}'."), then request `LocationHelper.BACKGROUND` on its own. After a grant, call
-     `GeofenceManager.syncNow()` (it also runs on the next task save and app start).
+     '${backgroundOptionLabel()}'."), then request `LocationHelper.BACKGROUND` on its own. After a grant (or a
+     revoke), call `GeofenceManager.onPermissionChanged()`. A sync also runs on every return to the foreground.
    - Without BACKGROUND, show on the task: "Location reminders are paused until location is allowed all the time."
    - The edit screen could show "At DMart · when you arrive".
 4. **Chat memory hook** (ChatController, not edited by v3). Inject `MemoryAnswerer` into `ChatViewModel` and pass
@@ -1123,10 +1279,11 @@ clients with the release and debug SHA-1s, the 7-day re-consent).
 - **Network:** `INTERNET` is declared (the manifest comment says it's Gmail-only); WorkManager adds
   `ACCESS_NETWORK_STATE`. Three layers keep the rest of the app offline:
   - `res/xml/network_security_config.xml`: no cleartext anywhere, and `base-config` has an **empty
-    `<trust-anchors/>`**, so a TLS connection to any host except the four Google hosts in the `domain-config`
-    (`gmail.googleapis.com`, `oauth2.googleapis.com`, `www.googleapis.com`, `accounts.google.com`) fails its
-    certificate check. That's stronger than "cleartext off": the platform can't allowlist hosts, but this does in
-    practice. Play services' sign-in UI runs in Google's process and isn't affected.
+    `<trust-anchors/>`**, so a TLS connection to any host except `gmail.googleapis.com` (the only `domain-config`)
+    fails its certificate check. That's stronger than "cleartext off": the platform can't allowlist hosts, but this
+    does in practice. The OAuth hosts aren't listed: sign-in, tokens and revoking run inside Play services (its own
+    process, over IPC), and the only URL Wingman builds is `GmailClient.BASE`. Checked on the emulator: example.com
+    fails with "Trust anchor for certification path not found", gmail.googleapis.com connects.
   - `NetworkPolicy` (code): every request goes through `requireAllowed` (HTTPS, port 443, exact host match, no
     user info) before `openConnection`; redirects aren't followed. `NetworkPolicyTest` checks it, and that the XML
     lists the same hosts.
@@ -1153,7 +1310,10 @@ clients with the release and debug SHA-1s, the 7-day re-consent).
   kotlinx.serialization (`ignoreUnknownKeys`).
 - **Body text** (`EmailParser`, `HtmlText`): base64url (padding optional, standard alphabet tolerated), the first
   text/plain part (skipping attachments, parts without inline data, forwarded `message/rfc822`) in its declared
-  charset; a plain part under 80 characters ("view in browser" stubs) loses to the HTML part, which is stripped to
+  charset (base64 capped at 1 MB per part); only when the plain part is missing or under 80 characters ("view in
+  browser" stubs) is the HTML part decoded, cut to 256 KB and stripped by `HtmlText.stripTags`, a **single linear
+  scan** (no regex over markup: 1 MB of `<!--<!--…`, `<<<<…` or unclosed `<script>` takes milliseconds, tested
+  under 1 s), stripped to
   text (blocks and rows → lines, cells → spaces, scripts/styles/comments dropped, entities decoded after tags).
   Received time = `internalDate`, else the Date header.
 - **Extraction** (`EmailRules.kt`; pure, so it lives here rather than `domain/` to keep the package self-contained):
@@ -1173,11 +1333,17 @@ clients with the release and debug SHA-1s, the 7-day re-consent).
     anchored due date). Precision over recall.
   - Offered with `SuggestionRepository.offer(GMAIL, "gmail:<messageId>", …)`; the card text is "subject · snippet"
     (the repository cuts it to 200 characters), origin = the hint's brand, else the sender's name or domain.
-- **Catch-up** (`SyncWindow`): `after:` = last successful sync's start − 10 minutes, never more than 30 days back;
-  first run = the last 30 days; a watermark in the future (clock was wrong) starts over. The watermark moves to the
-  run's **start** only when the run completed (list read, no message failed, not stopped); a message that failed to
-  load keeps the old watermark so it's retried (keys dedupe the rest). A run capped at 200 still moves it (the
-  older overflow is skipped: by then those bills are mostly past due, and `offer` drops past ones anyway).
+- **Catch-up** (`SyncWindow`, `SyncCursor` in prefs): the **watermark is Gmail's newest `internalDate` read**
+  (server time, so a wrong phone clock can't skip mail); `after:` = watermark − 10 minutes, never more than 30 days
+  back; first run = the last 30 days; a watermark more than a day ahead of the phone starts over (minutes of skew are
+  trusted). The cursor moves only for a complete read (list read, no message failed, not stopped); a message that
+  failed to load keeps it so it's retried (keys dedupe the rest). **Backfill:** a run reads at most 200 messages,
+  newest first. When there were more, the unread older range becomes a `before:` backfill (one range at most;
+  `oldest read second + 1`, so same-second mail is read again, not lost), and each later run spends what's left of
+  its 200 after new mail on it, newest first, until it's empty or falls off the 30-day floor. A malformed message
+  (JSON that won't parse) is skipped and counted, not retried. **Three failed loads in a row abort the run**
+  (offline, Gmail down) and the worker retries later. "Last checked" in Settings is the phone time of the last
+  complete run.
 - **Worker** (`GmailSyncWorker`, Hilt): unique periodic `gmail-sync`, 24 h, **charging + unmetered network**,
   exponential backoff from 30 min; unique one-time `gmail-sync-now` (expedited, falls back to normal work when out
   of quota, any connected network, KEEP so a double tap doesn't stack). Does nothing unless signed in, switched on
@@ -1188,7 +1354,7 @@ clients with the release and debug SHA-1s, the 7-day re-consent).
   persists periodic work across reboots).
 - **Debug** (debug builds): `adb shell am broadcast -n com.wingman.app/com.wingman.app.debugtools.GmailDebugReceiver
   -a com.wingman.app.debug.GMAIL --es cmd <state|sign_in|sync_now|enable|disable|sign_out|fake_signed_in|fake_sync|net_check>`,
-  logged under `WingmanDebug`. `fake_signed_in` stores a made-up account and runs the real worker, which has to
+  logged under `WingmanDebug` with account addresses masked (`s…@gmail.com`). `fake_signed_in` stores a made-up account and runs the real worker, which has to
   end in NeedsReconsent + the notification (the 7-day expiry path); `sign_out` clears it. `fake_sync` runs the real loop on three built-in emails (Airtel bill, HDFC OTP, LIC
   premium, due 10 days out) into the real inbox; `net_check` probes example.com and gmail.googleapis.com with raw
   connections (debug source set only) to show the network security config on its own blocks other hosts.

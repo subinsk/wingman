@@ -135,10 +135,11 @@ class ChatControllerTest {
     private val log = FakeLog()
 
     /** Runs [block] with a controller on this runBlocking thread; [settle] lets launched work finish. */
-    private fun chat(block: suspend Harness.() -> Unit) = runBlocking {
+    private fun chat(memory: MemoryHook? = null, block: suspend Harness.() -> Unit) = runBlocking {
         val job = Job()
         val controller = ChatController(
             CoroutineScope(coroutineContext + job), parser, tasks, log, CLOCK, { ZONE }, { _, _ -> }, EmptyCoroutineContext,
+            memory,
         )
         Harness(controller, job).block()
         job.cancel()
@@ -486,6 +487,45 @@ class ChatControllerTest {
         controller.retry(stale.id)
         settle()
         assertEquals(listOf("pay rent", "what's due"), parser.inputs)
+    }
+
+    private class FakeMemory(private val answer: String?) : MemoryHook {
+        val asked = mutableListOf<String>()
+        override fun isHistoryQuestion(message: String) = message.startsWith("when did I last")
+        override suspend fun answer(message: String): String? {
+            asked += message
+            return answer
+        }
+    }
+
+    @Test
+    fun `a history question is answered from memory, without the parser`() {
+        val memory = FakeMemory("You last paid electricity on Mon 5 Oct.")
+        chat(memory) {
+            controller.send("when did I last pay electricity?")
+            settle()
+            assertEquals("You last paid electricity on Mon 5 Oct.", lastWingman())
+            assertTrue(parser.inputs.isEmpty())
+            assertEquals(listOf("when did I last pay electricity?"), memory.asked)
+            assertEquals("answered:memory", log.rows.single().finalAction)
+            assertFalse(controller.state.value.thinking)
+        }
+    }
+
+    @Test
+    fun `a history question with nothing to go on says so`() = chat(FakeMemory(null)) {
+        controller.send("when did I last renew the passport?")
+        settle()
+        assertEquals(MEMORY_FALLBACK_TEXT, lastWingman())
+        assertTrue(parser.inputs.isEmpty())
+    }
+
+    @Test
+    fun `other messages still go to the parser when memory is on`() = chat(FakeMemory("never")) {
+        parser.queue += ParseOutcome.Actions(listOf(AiAction.Query(QueryFilter.ALL)), emptyList())
+        controller.send("what's due")
+        settle()
+        assertEquals(listOf("what's due"), parser.inputs)
     }
 
     @Test

@@ -39,22 +39,25 @@ fun Task.fence(): FenceSpec? {
 }
 
 /**
- * The fences to register, at most [limit]: open tasks with a place, the nearest due first (a pending snooze counts as
- * the due time), then undated ones, most recently changed first. Ties by id.
+ * The fences to register, at most [limit]: open tasks with a place, the nearest due first (a snooze still pending at
+ * [now] counts as the due time), then undated ones, most recently changed first. Ties by id.
  */
-fun selectFences(tasks: List<Task>, limit: Int = MAX_GEOFENCES): List<FenceSpec> =
-    tasks.mapNotNull { task -> task.fence()?.let { task to it } }
+fun selectFences(tasks: List<Task>, now: Long, limit: Int = MAX_GEOFENCES): List<FenceSpec> =
+    tasks.mapNotNull { task -> task.fence()?.let { Triple(task, it, task.fenceDue(now)) } }
         .sortedWith(
-            compareBy<Pair<Task, FenceSpec>> { (task, _) -> task.effectiveDue() == null }
-                .thenBy { (task, _) -> task.effectiveDue() ?: Long.MAX_VALUE }
-                .thenByDescending { (task, _) -> if (task.effectiveDue() == null) task.updatedAt else 0L }
-                .thenBy { (task, _) -> task.id },
+            compareBy<Triple<Task, FenceSpec, Long?>> { it.third == null }
+                .thenBy { it.third ?: Long.MAX_VALUE }
+                .thenByDescending { if (it.third == null) it.first.updatedAt else 0L }
+                .thenBy { it.first.id },
         )
         .take(limit)
         .map { it.second }
 
-private fun Task.effectiveDue(): Long? =
-    if (status == TaskStatus.SNOOZED && snoozedUntil != null) snoozedUntil else dueAt
+/** The snooze time while it's still ahead; an elapsed snooze doesn't count (an undated task is undated again). */
+fun Task.fenceDue(now: Long): Long? {
+    val snooze = snoozedUntil
+    return if (status == TaskStatus.SNOOZED && snooze != null && snooze > now) snooze else dueAt
+}
 
 /** What a sync does: fences to add (new or changed; adding replaces one with the same id) and ids to remove. */
 data class FenceSync(val add: List<FenceSpec>, val remove: List<String>) {

@@ -40,7 +40,8 @@ class SemanticSearch @Inject constructor(
      */
     suspend fun search(query: String, k: Int = 5, minScore: Float = MIN_SCORE): List<SearchHit> = withContext(Dispatchers.IO) {
         if (query.isBlank() || !manager.isAvailable) return@withContext emptyList()
-        val docs = embeddingDao.all(manager.modelTag).map { it.taskId to Vectors.fromBytes(it.vector) }
+        // Skipped rows (dim 0: the engine refused that task's text) have no vector.
+        val docs = embeddingDao.all(manager.modelTag).filter { it.dim > 0 }.map { it.taskId to Vectors.fromBytes(it.vector) }
         if (docs.isEmpty()) return@withContext emptyList()
         val vector = try {
             manager.embed(listOf(EmbeddingText.query(query))).single()

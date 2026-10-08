@@ -53,6 +53,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wingman.app.backup.BackupException
 import com.wingman.app.backup.BackupManager
+import com.wingman.app.backup.BackupStep
 import com.wingman.app.data.RestoreMode
 import com.wingman.app.domain.formatClock
 import com.wingman.app.security.AuthResult
@@ -187,6 +188,7 @@ fun AppLockSection(viewModel: SettingsViewModel, modifier: Modifier = Modifier) 
 @Composable
 fun BackupSection(modifier: Modifier = Modifier, viewModel: BackupViewModel = hiltViewModel()) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val step by viewModel.progress.collectAsStateWithLifecycle()
     val exportEncrypted = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(BackupManager.MIME_ENCRYPTED),
     ) { uri -> viewModel.exportTo(uri) }
@@ -210,7 +212,8 @@ fun BackupSection(modifier: Modifier = Modifier, viewModel: BackupViewModel = hi
         ) { _ ->
             when (val state = ui) {
                 is BackupUi.Working -> Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(state.what, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    // The manager's own step when it has one ("Encrypting…"), else what was started.
+                    Text(step?.let(::stepLabel) ?: state.what, style = MaterialTheme.typography.bodyMedium, color = Ink)
                     LinearProgressIndicator(
                         color = Accent,
                         trackColor = SoftViolet,
@@ -267,20 +270,19 @@ fun BackupSection(modifier: Modifier = Modifier, viewModel: BackupViewModel = hi
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(state.description, style = MaterialTheme.typography.bodyLarge, color = Ink)
                     Text(
-                        "Merge adds what's missing and keeps everything you have (recommended). Replace swaps your " +
-                            "tasks for the backup's.",
+                        "Merge adds what's missing and keeps everything you have. Replace swaps your tasks for the " +
+                            "backup's.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Muted,
                     )
                 }
             },
+            // Three choices, stacked (side by side they don't fit), the recommended one first.
             confirmButton = {
-                TextButton(onClick = { viewModel.apply(state.backup, RestoreMode.MERGE) }) {
-                    Text("Merge", style = MaterialTheme.typography.labelLarge)
-                }
-            },
-            dismissButton = {
-                Row {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { viewModel.apply(state.backup, RestoreMode.MERGE) }) {
+                        Text("Merge (recommended)", style = MaterialTheme.typography.labelLarge)
+                    }
                     TextButton(onClick = { viewModel.askReplace(state.backup) }) {
                         Text("Replace everything", style = MaterialTheme.typography.labelLarge, color = Overdue)
                     }
@@ -312,6 +314,15 @@ fun BackupSection(modifier: Modifier = Modifier, viewModel: BackupViewModel = hi
         )
         else -> Unit
     }
+}
+
+private fun stepLabel(step: BackupStep): String = when (step) {
+    BackupStep.READING -> "Reading your tasks…"
+    BackupStep.ENCRYPTING -> "Encrypting…"
+    BackupStep.WRITING -> "Writing the file…"
+    BackupStep.DECRYPTING -> "Unlocking the backup…"
+    BackupStep.CHECKING -> "Checking every task in it…"
+    BackupStep.RESTORING -> "Restoring…"
 }
 
 /** A stable key per kind of status, so the status line cross-fades between kinds, not on every progress tick. */

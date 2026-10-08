@@ -9,6 +9,8 @@ import com.wingman.app.ai.ModelCheck
 import com.wingman.app.ai.ModelFiles
 import com.wingman.app.ai.ModelImporter
 import com.wingman.app.ai.ModelSpec
+import com.wingman.app.ai.embed.EmbeddingManager
+import com.wingman.app.ai.embed.EmbeddingState
 import com.wingman.app.ai.gb
 import com.wingman.app.reminders.BriefSettings
 import com.wingman.app.reminders.ReminderPermissions
@@ -36,6 +38,8 @@ data class ModelRowUi(
 
 data class ModelUi(
     val rows: List<ModelRowUi>,
+    /** v3's EmbeddingGemma ("Search by meaning"); never "in use" like the chat models. */
+    val embedding: ModelRowUi? = null,
     val import: ImportState = ImportState.Idle(),
 ) {
     val anyPresent: Boolean get() = rows.any { it.present }
@@ -50,6 +54,7 @@ class SettingsViewModel @Inject constructor(
     private val brief: BriefSettings,
     private val permissions: ReminderPermissions,
     val appLock: AppLock,
+    private val embeddings: EmbeddingManager,
 ) : ViewModel() {
 
     private val resumeTick = MutableStateFlow(0)
@@ -70,9 +75,24 @@ class SettingsViewModel @Inject constructor(
                     check = settings.modelCheck(spec),
                 )
             },
+            embedding = ModelFiles.EMBEDDING.let { spec ->
+                val present = modelFiles.isPresent(spec)
+                ModelRowUi(
+                    spec = spec,
+                    present = present,
+                    active = false,
+                    size = if (present) gb(modelFiles.fileFor(spec).length()) else null,
+                    check = settings.modelCheck(spec),
+                )
+            },
             import = import,
         )
     }
+
+    /** The embedding engine's state, for "Switched off after a crash" and Reset. */
+    val embeddingState: StateFlow<EmbeddingState> = embeddings.state
+
+    fun resetEmbedding() = embeddings.resetCrashGuard()
 
     fun onResume() {
         resumeTick.update { it + 1 }

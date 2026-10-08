@@ -1,5 +1,6 @@
 package com.wingman.app.ui.lock
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -19,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -39,13 +42,23 @@ import com.wingman.app.ui.theme.Overdue
  * fingerprint or PIN prompt). [error] is the prompt's own message after a failure (too many tries, …).
  */
 @Composable
-fun LockScreen(error: String?, onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+fun LockScreen(error: String?, onUnlock: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    BackHandler(onBack = onBack)
     val reduce = LocalReduceMotion.current
     val pop = remember { Animatable(if (reduce) 1f else 0.8f) }
     LaunchedEffect(Unit) { pop.animateTo(1f, Motion.enterSpring()) }
     Column(
         modifier = modifier
             .fillMaxSize()
+            // Belt and braces: nothing underneath can be reached through the lock screen, even mid-transition.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        // After the lock screen's own buttons have had the event: swallow whatever is left.
+                        awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+                    }
+                }
+            }
             .background(Ground)
             .statusBarsPadding()
             .navigationBarsPadding()

@@ -126,6 +126,17 @@ sealed interface ChatEvent {
  * each card's outcome is filled in afterwards. Validation already happened in the pipeline; at save time the
  * target task is re-read and must still exist, still be open and be unchanged since the message was parsed.
  */
+/**
+ * "When did I last pay electricity?": answered from the completion history (v3's MemoryAnswerer), no model needed.
+ * An interface so the controller stays testable without Room.
+ */
+interface MemoryHook {
+    fun isHistoryQuestion(message: String): Boolean
+
+    /** The answer, or null when there's nothing to go on. */
+    suspend fun answer(message: String): String?
+}
+
 class ChatController(
     private val scope: CoroutineScope,
     private val parser: AiParser,
@@ -137,6 +148,8 @@ class ChatController(
     private val warn: (String, Throwable) -> Unit = { message, e -> Log.w(TAG, message, e) },
     /** Where parsing runs: off the main thread in the app; tests stay on their own thread. */
     private val work: CoroutineContext = Dispatchers.Default,
+    /** History questions skip the model (v3). Null: everything goes to the parser. */
+    private val memory: MemoryHook? = null,
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()
@@ -156,6 +169,28 @@ class ChatController(
         if (message.length > MAX_INPUT_CHARS) {
             // The input bar already cuts at the limit; this catches anything else (a paste through another path).
             append(ChatItem.User(newId(), message.take(MAX_INPUT_CHARS) + "…"), ChatItem.Wingman(newId(), TOO_LONG_TEXT))
+            return
+        }
+        // "When did I last…": answered from history, without the model (so it works before one is imported). A
+        // pending clarify question doesn't apply to it.
+        if (memory != null && memory.isHistoryQuestion(message)) {
+            _state.update { it.copy(items = it.items.withoutRetries() + ChatItem.User(newId(), message, fromVoice), thinking = true) }
+            scope.launch {
+                try {
+                    val answer = try {
+                        withContext(work) { memory.answer(message) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        warn("Memory answer failed", e)
+                        null
+                    }
+                    append(ChatItem.Wingman(newId(), answer ?: MEMORY_FALLBACK_TEXT))
+                    record(message, RawOutputCapture(), emptyList(), parsedOk = answer != null, entries = listOf("answered:memory"))
+                } finally {
+                    _state.update { it.copy(thinking = false) }
+                }
+            }
             return
         }
         val question = _state.value.pendingQuestion

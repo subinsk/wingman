@@ -17,7 +17,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class SuggestSettings @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs = context.getSharedPreferences("suggestions", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private val _notificationScope = MutableStateFlow(
         prefs.getString(KEY_SCOPE, null)?.let { name -> NotificationScope.entries.firstOrNull { it.name == name } }
@@ -63,12 +63,20 @@ class SuggestSettings @Inject constructor(@ApplicationContext context: Context) 
         get() = prefs.getLong(KEY_LAST_CALENDAR_SCAN, 0L)
         set(value) = prefs.edit { putLong(KEY_LAST_CALENDAR_SCAN, value) }
 
-    private companion object {
-        const val KEY_SCOPE = "notification_scope"
-        const val KEY_NOTIFICATIONS = "notifications_on"
-        const val KEY_SMS = "sms_on"
-        const val KEY_CALENDAR = "calendar_on"
-        const val KEY_LAST_SMS_SCAN = "last_sms_scan"
-        const val KEY_LAST_CALENDAR_SCAN = "last_calendar_scan"
+    companion object {
+        private const val PREFS = "suggestions"
+
+        /** The last SMS and calendar scan times, read straight from prefs (for the start-up check, no injection). */
+        fun lastScans(context: Context): Pair<Long, Long> {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            return prefs.getLong(KEY_LAST_SMS_SCAN, 0L) to prefs.getLong(KEY_LAST_CALENDAR_SCAN, 0L)
+        }
+
+        private const val KEY_SCOPE = "notification_scope"
+        private const val KEY_NOTIFICATIONS = "notifications_on"
+        private const val KEY_SMS = "sms_on"
+        private const val KEY_CALENDAR = "calendar_on"
+        private const val KEY_LAST_SMS_SCAN = "last_sms_scan"
+        private const val KEY_LAST_CALENDAR_SCAN = "last_calendar_scan"
     }
 }

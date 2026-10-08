@@ -132,3 +132,15 @@ fun briefDelivery(scheduledAt: Instant?, now: Instant, zone: ZoneId, lastPostedO
     val fresh = Duration.between(due, now) <= BRIEF_STALE_AFTER
     return BriefDelivery(day, post = fresh && lastPostedOn != day)
 }
+
+/**
+ * When the brief is switched on or its time is changed at [now]: the day to record as already handled, or null.
+ * If [time] has already passed today, today counts as handled (the brief starts tomorrow), and that has to be
+ * *stored*, or the next re-arm with catch-up (app start, boot, the daily sweep) would see "not sent today" within
+ * [BRIEF_CATCH_UP] and post it at once. A time still ahead today needs nothing.
+ */
+fun briefHandledDayOnChange(now: Instant, zone: ZoneId, time: LocalTime): LocalDate? {
+    val local = now.atZone(zone)
+    val todayAt = ZonedDateTime.of(local.toLocalDate(), time, zone).toInstant()
+    return if (todayAt.isAfter(now)) null else local.toLocalDate()
+}

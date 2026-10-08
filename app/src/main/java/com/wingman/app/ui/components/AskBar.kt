@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wingman.app.R
@@ -83,14 +92,26 @@ fun AskBar(
     maxLength: Int = MAX_INPUT_CHARS,
     onMic: (() -> Unit)? = null,
     micEnabled: Boolean = true,
+    /** A line above the field, e.g. "From voice, check it before sending." */
+    hint: String? = null,
 ) {
     val canSend = enabled && sendEnabled && value.isNotBlank()
-    AskBarFrame(modifier) {
+    // The field keeps its own cursor; when the text is changed from outside (a voice transcript, a cleared draft) the
+    // cursor goes to the end, so the user can carry on typing or fix the last word.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    AskBarFrame(modifier, top = hint?.let { text -> { AskHint(text) } }) {
         BasicTextField(
-            value = value,
-            onValueChange = { onValueChange(it.take(maxLength)) },
+            value = field,
+            onValueChange = { next ->
+                val capped = if (next.text.length > maxLength) next.copy(text = next.text.take(maxLength)) else next
+                field = capped
+                if (capped.text != value) onValueChange(capped.text)
+            },
             enabled = enabled,
-            singleLine = true,
+            // Up to four lines, so a longer (or spoken) message can be read and checked before it's sent.
+            singleLine = false,
+            maxLines = 4,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -169,9 +190,16 @@ fun AskBarLauncher(
 }
 
 @Composable
-internal fun AskBarFrame(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun AskBarFrame(
+    modifier: Modifier,
+    top: (@Composable () -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
     Column(modifier.fillMaxWidth().background(CardSurface)) {
         HorizontalDivider(thickness = 1.dp, color = Hairline)
+        if (top != null) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp)) { top() }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,10 +219,10 @@ private fun FieldShell(content: @Composable () -> Unit) {
             .fillMaxWidth()
             // Grows with very large text instead of clipping it.
             .heightIn(min = 48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(24.dp))
             .background(Ground)
-            .border(1.dp, ChipBorder, CircleShape)
-            .padding(horizontal = 18.dp),
+            .border(1.dp, ChipBorder, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         content()
@@ -223,5 +251,18 @@ private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
         ),
     ) {
         Icon(painterResource(R.drawable.ic_send), contentDescription = "Send")
+    }
+}
+
+/** The small line above the field: a mic and "From voice, check it before sending." */
+@Composable
+private fun AskHint(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Accent, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = Muted)
     }
 }

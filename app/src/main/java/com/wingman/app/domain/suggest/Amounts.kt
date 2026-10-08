@@ -16,6 +16,12 @@ private val DUE_BEFORE = Regex(
 /** "Rs 499 is due", "Rs 499/- payable". */
 private val DUE_AFTER = Regex("""^\s*(?:is|are|was)?\s*(?:now\s+)?(?:due|payable|outstanding)\b""", I)
 
+/** "Rs 500.00 Cr": a credit balance, nothing to pay. */
+private val CREDIT_AFTER = Regex("""^\s*(?:/-)?\s*(?:\(?cr\b\)?|credit\b)""", I)
+
+/** The amount due as shown ([display]), and whether it says nothing is due ([nothingDue]: ₹0, or a credit "Cr"). */
+internal data class DueAmount(val display: String, val nothingDue: Boolean = false)
+
 private val MINIMUM = Regex("""\bmin""", I)
 private val TOTAL = Regex("""\btotal\b|\boutstanding\b""", I)
 
@@ -29,8 +35,8 @@ internal object Amounts {
      * Minimum due Rs 620"); an amount with no due wording ("Recharge with Rs 299") never counts. [strict] also
      * ignores plain "amount"/"pay" wording, for messages (plan expiries) where a price is usually a promo.
      */
-    fun due(text: String, strict: Boolean = false): String? {
-        var best: Pair<Int, String>? = null
+    fun due(text: String, strict: Boolean = false): DueAmount? {
+        var best: Pair<Int, DueAmount>? = null
         for (m in AMOUNT.findAll(text)) {
             val before = text.substring(maxOf(0, m.range.first - 40), m.range.first)
             val after = text.substring(m.range.last + 1, minOf(text.length, m.range.last + 26))
@@ -42,7 +48,11 @@ internal object Amounts {
                 DUE_AFTER.containsMatchIn(after) -> 2
                 else -> 0
             }
-            if (score > 0 && (best == null || score > best.first)) best = score to display(m.groupValues[1])
+            if (score > 0 && (best == null || score > best.first)) {
+                val digits = m.groupValues[1]
+                val zero = digits.none { it in '1'..'9' }
+                best = score to DueAmount(display(digits), nothingDue = zero || CREDIT_AFTER.containsMatchIn(after))
+            }
         }
         return best?.second
     }

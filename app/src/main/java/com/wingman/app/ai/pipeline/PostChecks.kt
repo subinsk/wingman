@@ -5,9 +5,11 @@ import com.wingman.app.ai.TaskRef
 import com.wingman.app.ai.pipeline.v4.CreateCues
 import com.wingman.app.ai.pipeline.v4.FillFromCode
 import com.wingman.app.ai.pipeline.v4.MissedRequestCheck
+import com.wingman.app.ai.pipeline.v4.NumberWords
 import com.wingman.app.ai.pipeline.v4.PostponeToSnooze
 import com.wingman.app.ai.pipeline.v4.QueryCue
 import com.wingman.app.ai.pipeline.v4.TaskReferenceResolution
+import com.wingman.app.ai.pipeline.v4.TitleCleanup
 import com.wingman.app.ai.pipeline.v4.UpdateEvidence
 import java.time.LocalDateTime
 
@@ -42,12 +44,17 @@ fun interface ListCheck {
  * The app-side post-checks on a validated action list, as a swappable chain. Per-action checks run on
  * each action in turn (so notes come out in the Python's order), then the list checks run in order.
  */
-class PostChecks(private val perAction: List<ActionCheck>, private val perList: List<ListCheck>) {
+class PostChecks(
+    private val perAction: List<ActionCheck>,
+    private val perList: List<ListCheck>,
+    /** Applied to the message before any check reads it (v4.1: spelled-out numbers → digits). */
+    private val textRewrite: (String) -> String = { it },
+) {
     data class Result(val actions: List<AiAction>, val notes: List<String>, val errors: List<String>)
 
     fun apply(actions: List<AiAction>, ctx: CheckContext): Result {
         val log = CheckLog()
-        val c = ctx.copy(originalActions = actions)
+        val c = ctx.copy(text = textRewrite(ctx.text), originalActions = actions)
         var out = actions.map { a -> perAction.fold(a) { acc, check -> check.check(acc, c, log) } }
         for (check in perList) out = check.check(out, c, log)
         return Result(out, log.notes.toList(), log.errors.toList())
@@ -64,6 +71,13 @@ class PostChecks(private val perAction: List<ActionCheck>, private val perList: 
         val V4 = PostChecks(
             perAction = listOf(TaskReferenceResolution, UpdateEvidence, QueryCue, PostponeToSnooze, CreateCues),
             perList = listOf(FillFromCode, MissedRequestCheck, CollapseClarifies),
+        )
+
+        /** v4.1 = v4 plus W1 (number words → digits, [NumberWords]) and T1 (date words out of titles, [TitleCleanup]). */
+        val V41 = PostChecks(
+            perAction = listOf(TaskReferenceResolution, UpdateEvidence, QueryCue, PostponeToSnooze, CreateCues, TitleCleanup),
+            perList = listOf(FillFromCode, MissedRequestCheck, CollapseClarifies),
+            textRewrite = NumberWords::digitize,
         )
     }
 }

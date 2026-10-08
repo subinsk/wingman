@@ -63,6 +63,12 @@ data class BackupTask(
     val lng: Double? = null,
     val radiusMeters: Int? = null,
     val locationTrigger: String? = null,
+    /**
+     * v3: the real source when [source] had to be written as one older apps know. A task added from the suggestions
+     * inbox is exported as `source = "MANUAL"`, `sourceDetail = "SUGGESTION"`, so an older app restores it (as manual)
+     * instead of rejecting the whole file; this app prefers [sourceDetail] when it knows it.
+     */
+    val sourceDetail: String? = null,
 )
 
 @Serializable
@@ -94,6 +100,22 @@ data class BackupInfo(
 object BackupFormat {
     /** Bump on a change old versions can't read; [decode] refuses files from a newer schema. */
     const val SCHEMA_VERSION = 1
+
+    /** How much of a file [looksLikeBackup] needs to see. */
+    const val PEEK_BYTES = 64
+
+    /**
+     * Whether a file's first bytes ([head], up to [PEEK_BYTES]) could start a backup: the encrypted magic "WGMX",
+     * or JSON that opens with `{` after an optional UTF-8 BOM and whitespace. Cheap, so a large file of another
+     * kind is turned away before it's read.
+     */
+    fun looksLikeBackup(head: ByteArray): Boolean {
+        if (BackupCrypto.isEncrypted(head)) return true
+        var i = 0
+        if (head.size >= 3 && head[0] == 0xEF.toByte() && head[1] == 0xBB.toByte() && head[2] == 0xBF.toByte()) i = 3
+        while (i < head.size && head[i].toInt().toChar() in " \t\r\n") i++
+        return i < head.size && head[i] == '{'.code.toByte()
+    }
 
     private const val MAX_TITLE_CHARS = 2_000
     private const val MAX_TEXT_CHARS = 100_000
@@ -180,7 +202,8 @@ object BackupFormat {
         snoozedUntil = snoozedUntil,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        source = source.name,
+        source = (if (source in LEGACY_SOURCES) source else TaskSource.MANUAL).name,
+        sourceDetail = source.name.takeIf { source !in LEGACY_SOURCES },
         sourceText = sourceText,
         lastRemindedAt = lastRemindedAt,
         locationLabel = locationLabel,
@@ -220,7 +243,8 @@ object BackupFormat {
             snoozedUntil = snoozedUntil,
             createdAt = createdAt,
             updatedAt = updatedAt,
-            source = enumOrNull<TaskSource>(source) ?: bad("unknown source \"$source\""),
+            source = sourceDetail?.let { enumOrNull<TaskSource>(it) }
+                ?: enumOrNull<TaskSource>(source) ?: bad("unknown source \"$source\""),
             sourceText = sourceText,
             lastRemindedAt = lastRemindedAt,
             locationLabel = locationLabel,
@@ -230,6 +254,9 @@ object BackupFormat {
             locationTrigger = locationTrigger?.let { enumOrNull<LocationTrigger>(it) ?: bad("unknown trigger \"$it\"") },
         )
     }
+
+    /** Sources every app version can read (M0–v2); newer ones go in [BackupTask.sourceDetail]. */
+    private val LEGACY_SOURCES = setOf(TaskSource.MANUAL, TaskSource.AI)
 
     private inline fun <reified E : Enum<E>> enumOrNull(name: String): E? = enumValues<E>().firstOrNull { it.name == name }
 }

@@ -176,8 +176,20 @@ fun ChatScreen(
         currentOnVoiceStarted()
     }
     var draft by rememberSaveable { mutableStateOf("") }
+    // The draft came from a voice note (until it's sent or cleared): the bar says to check it, the bubble says "from voice".
+    var draftFromVoice by rememberSaveable { mutableStateOf(false) }
     val inputFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    // A transcript lands in the input bar, focused with the cursor at the end, to check and send.
+    LaunchedEffect(viewModel) {
+        viewModel.transcripts.collect { text ->
+            draft = text
+            draftFromVoice = true
+            withFrameNanos { } // the bar swaps back in from the voice bar first
+            runCatching { inputFocus.requestFocus() }
+            keyboard?.show()
+        }
+    }
     // The activity's snackbar (the same one Home and the list use), so "Consider it handled." looks the same.
     val messages = LocalAppMessages.current
     // [focusInput]: the widget's "+" asked for the input bar (it's per back-stack entry, see the NavHost).
@@ -254,12 +266,17 @@ fun ChatScreen(
                 } else {
                     AskBar(
                         value = draft,
-                        onValueChange = { draft = it },
+                        onValueChange = {
+                            draft = it
+                            if (it.isBlank()) draftFromVoice = false
+                        },
                         onSend = {
                             viewModel.dismissVoiceFailure()
-                            viewModel.send(draft)
+                            viewModel.send(draft, fromVoice = draftFromVoice)
                             draft = ""
+                            draftFromVoice = false
                         },
+                        hint = if (draftFromVoice && draft.isNotBlank()) "From voice, check it before sending." else null,
                         onMic = requestVoice,
                         micEnabled = aiReady && !state.thinking,
                         enabled = aiReady,

@@ -84,7 +84,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wingman.app.location.LocationPermissionState
 import com.wingman.app.domain.ALL_DAY_TIME
 import com.wingman.app.domain.Category
 import com.wingman.app.domain.DraftError
@@ -117,7 +119,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /** Which label/value row has its choices open. One at a time, like an accordion. */
-private enum class Section { KIND, CATEGORY, IMPORTANCE, REPEATS, REMIND }
+private enum class Section { KIND, CATEGORY, IMPORTANCE, REPEATS, REMIND, PLACE }
 
 @Composable
 fun TaskEditScreen(
@@ -139,9 +141,22 @@ fun TaskEditScreen(
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+    /** Save was tapped: a bad place shows its error even while its field has focus. */
+    var saveTapped by rememberSaveable { mutableStateOf(false) }
 
     val today = state.today
     val form = state.form
+
+    // Location permission can change in Settings while the form is open (and the "all the time" step is a page there).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshLocationPermission()
+        onPauseOrDispose { }
+    }
+    val locationRequests = rememberLocationRequests(
+        permission = state.locationPermission,
+        onLocate = viewModel::useCurrentLocation,
+        onPermissionResult = viewModel::onLocationPermissionResult,
+    )
 
     Scaffold(
         containerColor = Ground,
@@ -274,6 +289,37 @@ fun TaskEditScreen(
                         }
                     }
                 }
+                FormRow(
+                    label = "Place",
+                    value = form.placeSummary ?: if (form.locationLabel.isNullOrBlank()) "None" else "Not set yet",
+                    expanded = open == Section.PLACE,
+                    onClick = { open = open.toggle(Section.PLACE) },
+                ) {
+                    PlaceEditor(
+                        form = form,
+                        error = state.placeError,
+                        locate = state.locate,
+                        showErrorsNow = saveTapped,
+                        onLabel = viewModel::setPlaceLabel,
+                        onCoordinates = viewModel::setCoordinatesText,
+                        onUseCurrentLocation = locationRequests.useCurrentLocation,
+                        onRadius = viewModel::setRadius,
+                        onTrigger = viewModel::setTrigger,
+                        onRemove = viewModel::removePlace,
+                    )
+                }
+                // A place that can't fire yet says so, open or not, with the next permission step.
+                AnimatedVisibility(
+                    visible = form.hasPlace && state.locationPermission.let { it != null && it != LocationPermissionState.BACKGROUND },
+                    enter = expandVertically(Motion.enter()) + fadeIn(Motion.enter()),
+                    exit = shrinkVertically(Motion.exit()) + fadeOut(Motion.exit()),
+                ) {
+                    PlacePermissionCard(
+                        permission = state.locationPermission ?: LocationPermissionState.NONE,
+                        backgroundOptionLabel = state.backgroundOptionLabel,
+                        onAllow = locationRequests.allow,
+                    )
+                }
                 NotesField(form.notes) { notes -> viewModel.edit { it.copy(notes = notes) } }
 
                 // A finished task being in the past is expected; don't nag about it.
@@ -293,6 +339,9 @@ fun TaskEditScreen(
                         text = if (state.isNew) "Save task" else "Save changes",
                         onClick = {
                             haptics.confirm()
+                            saveTapped = true
+                            // An unfinished place opens its row, where the error is.
+                            if (form.placeError != null) open = Section.PLACE
                             viewModel.save()
                         },
                         loading = state.busy,

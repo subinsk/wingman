@@ -37,10 +37,12 @@ class SuggestionIngest @Inject constructor(
         trusted: Boolean,
         zone: ZoneId = ZoneId.systemDefault(),
     ): OfferResult? {
-        val candidate = SuggestionExtractor.extract(text, Instant.ofEpochMilli(postedAt), zone, trustedSender = trusted)
-            ?: return null
+        // The app's name ("Airtel Thanks") names the provider when the text doesn't ("Your bill is due…").
+        val candidate = SuggestionExtractor.extract(
+            text, Instant.ofEpochMilli(postedAt), zone, trustedSender = trusted, senderHint = appLabel,
+        ) ?: return null
         // The same bill notification is often reposted (daily nudges): one suggestion per package and what it's about.
-        val key = "n:$pkg:${candidateKey(candidate.title, candidate.dueAt, zone)}"
+        val key = "n:$pkg:${candidateKey(candidate.title, candidate.dueAt, postedAt, zone)}"
         return repository.offer(SuggestionSource.NOTIFICATION, key, candidate, text, appLabel ?: pkg, zone).also {
             Log.i(TAG, "Notification from $pkg: ${candidate.title} → $it")
         }
@@ -58,39 +60,53 @@ class SuggestionIngest @Inject constructor(
         zone: ZoneId = ZoneId.systemDefault(),
     ): OfferResult? {
         val trusted = isBusinessSender(address)
-        val candidate = SuggestionExtractor.extract(body, Instant.ofEpochMilli(receivedAt), zone, trustedSender = trusted)
-            ?: return null
+        // The DLT header ("AX-AIRTEL") names the provider when the text doesn't.
+        val candidate = SuggestionExtractor.extract(
+            body, Instant.ofEpochMilli(receivedAt), zone, trustedSender = trusted, senderHint = address,
+        ) ?: return null
         val key = smsKey(address, sentAt.takeIf { it > 0 } ?: receivedAt, body)
         return repository.offer(SuggestionSource.SMS, key, candidate, body, address, zone).also {
             Log.i(TAG, "SMS from $address: ${candidate.title} → $it")
         }
     }
 
-    /** Calendar instances from a scan. Returns the keys seen (for forgetting moved events) and how many were added. */
-    suspend fun fromCalendar(events: List<CalendarEvent>, zone: ZoneId = ZoneId.systemDefault()): Pair<Set<String>, Int> {
+    /** The keys of the instances that would become suggestions (for forgetting moved or deleted events first). */
+    fun calendarKeys(events: List<CalendarEvent>, zone: ZoneId = ZoneId.systemDefault()): Set<String> {
         val now = clock.instant()
-        val seen = HashSet<String>()
+        return events.filter { CalendarSuggestions.candidate(it, now, zone) != null }
+            .mapTo(HashSet()) { CalendarSuggestions.sourceKey(it) }
+    }
+
+    /** Calendar instances from a scan. Returns how many were added. */
+    suspend fun fromCalendar(events: List<CalendarEvent>, zone: ZoneId = ZoneId.systemDefault()): Int {
+        val now = clock.instant()
         var added = 0
         for (event in events) {
             val candidate = CalendarSuggestions.candidate(event, now, zone) ?: continue
             val key = CalendarSuggestions.sourceKey(event)
-            seen += key
             val text = listOfNotNull(event.title, event.location?.let { "at $it" }).joinToString(" ")
             if (repository.offer(SuggestionSource.CALENDAR, key, candidate, text, event.calendarName, zone) == OfferResult.ADDED) {
                 added++
             }
         }
-        return seen to added
-    }
-
-    private fun candidateKey(title: String, dueAt: Long?, zone: ZoneId): String {
-        val words = title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
-        val day = dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() } ?: "undated"
-        return "$words:$day"
+        return added
     }
 
     companion object {
         private const val TAG = "Suggestions"
+
+        /**
+         * A notification's key within its package: the title's words and the due day. An undated one ("LIC premium
+         * due") is keyed by the day it was posted, so next month's nudge isn't blocked by this month's (the repository's
+         * 14-day undated dedupe still folds the daily re-posts).
+         */
+        fun candidateKey(title: String, dueAt: Long?, postedAt: Long, zone: ZoneId): String {
+            val words = title.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            val day = dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
+                ?: ("undated-" + Instant.ofEpochMilli(postedAt).atZone(zone).toLocalDate())
+            return "$words:$day"
+        }
+
 
         /**
          * The provider's `_id` isn't known when SMS_RECEIVED arrives (the default SMS app writes the row), so an SMS is

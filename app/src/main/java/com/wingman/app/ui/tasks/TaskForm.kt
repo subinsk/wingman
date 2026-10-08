@@ -2,12 +2,17 @@ package com.wingman.app.ui.tasks
 
 import com.wingman.app.domain.Category
 import com.wingman.app.domain.Importance
+import com.wingman.app.domain.LocationTrigger
 import com.wingman.app.domain.Recurrence
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskDraft
 import com.wingman.app.domain.TaskKind
 import com.wingman.app.domain.defaultLeadMinutes
 import com.wingman.app.domain.firstOccurrenceOnOrAfter
+import com.wingman.app.domain.location.DEFAULT_RADIUS_METERS
+import com.wingman.app.domain.location.MAX_RADIUS_METERS
+import com.wingman.app.domain.location.MIN_RADIUS_METERS
+import com.wingman.app.domain.location.parseCoordinates
 import com.wingman.app.domain.matches
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -37,6 +42,9 @@ enum class RepeatKind(val label: String) {
  *   30 Nov, YEARLY:02-29 fits 28 Feb 2027). Otherwise monthly-on-day-N, yearly and single-day weekly
  *   rules follow the new date, so the rule and the date can't disagree.
  * - [encode]/[decode] save the form as a string for SavedStateHandle, so it survives process death.
+ * - The place (v3) is the Task's five location fields plus [coordinatesText], the coordinates field as typed. A place
+ *   is set once [lat] and [lng] are; the radius and trigger then default to 150 m and "when I arrive". Saving applies
+ *   all five together ([applyPlaceTo]), and [withoutPlace] clears all five.
  */
 data class TaskForm(
     val title: String = "",
@@ -50,6 +58,14 @@ data class TaskForm(
     val leadMinutes: Int = defaultLeadMinutes(kind, category),
     val leadOverridden: Boolean = false,
     val notes: String = "",
+    /** "DMart", "Home"; as typed, null when empty. */
+    val locationLabel: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val radiusMeters: Int? = null,
+    val locationTrigger: LocationTrigger? = null,
+    /** The coordinates field as typed ("12.9716, 77.5946"); [lat]/[lng] follow it while it parses. */
+    val coordinatesText: String = "",
 ) {
     val repeatKind: RepeatKind
         get() = when (recurrence) {
@@ -59,6 +75,75 @@ data class TaskForm(
             is Recurrence.Monthly, Recurrence.MonthlyLast -> RepeatKind.MONTHLY
             is Recurrence.Yearly -> RepeatKind.YEARLY
         }
+
+    /** A place is set: it has coordinates. */
+    val hasPlace: Boolean get() = lat != null && lng != null
+
+    /** The radius the chips show (and saving uses). */
+    val placeRadius: Int get() = radiusMeters ?: DEFAULT_RADIUS_METERS
+
+    /** The trigger the chips show (and saving uses). */
+    val placeTrigger: LocationTrigger get() = locationTrigger ?: LocationTrigger.ARRIVE
+
+    /** Why the place can't be saved as it is, or null (no place, or a complete one). */
+    val placeError: PlaceError?
+        get() = when {
+            coordinatesText.isNotBlank() && parseCoordinates(coordinatesText) == null -> PlaceError.INVALID_COORDINATES
+            !locationLabel.isNullOrBlank() && !hasPlace -> PlaceError.NEEDS_COORDINATES
+            else -> null
+        }
+
+    /** "At DMart · when I arrive", or null without a place. */
+    val placeSummary: String?
+        get() = if (lat != null && lng != null) describePlace(locationLabel, lat, lng, placeTrigger, firstPerson = true) else null
+
+    fun withPlaceLabel(text: String) = copy(locationLabel = text.ifEmpty { null })
+
+    /** Typed coordinates: a valid pair sets the place, anything else unsets it (the field says why). */
+    fun withCoordinatesText(text: String): TaskForm {
+        val parsed = parseCoordinates(text) ?: return copy(coordinatesText = text, lat = null, lng = null)
+        return copy(coordinatesText = text).withCoordinates(parsed.first, parsed.second, rewriteText = false)
+    }
+
+    /** The phone's current location (or coordinates from anywhere but the field); the field shows them too. */
+    fun withCoordinates(lat: Double, lng: Double, rewriteText: Boolean = true) = copy(
+        lat = lat,
+        lng = lng,
+        coordinatesText = if (rewriteText) formatCoordinates(lat, lng) else coordinatesText,
+        radiusMeters = radiusMeters ?: DEFAULT_RADIUS_METERS,
+        locationTrigger = locationTrigger ?: LocationTrigger.ARRIVE,
+    )
+
+    fun withRadius(meters: Int) = copy(radiusMeters = meters.coerceIn(MIN_RADIUS_METERS, MAX_RADIUS_METERS))
+
+    fun withTrigger(trigger: LocationTrigger) = copy(locationTrigger = trigger)
+
+    /** "Remove place": all five fields (and the typed coordinates) cleared. */
+    fun withoutPlace() = copy(
+        locationLabel = null,
+        lat = null,
+        lng = null,
+        radiusMeters = null,
+        locationTrigger = null,
+        coordinatesText = "",
+    )
+
+    /**
+     * [task] with this form's place: all five fields from the form (defaults filled in, the name trimmed), or all five
+     * cleared when no place is set. [TaskDraft] doesn't carry the place, so saving applies it after `withDraft` /
+     * `toNewTask`.
+     */
+    fun applyPlaceTo(task: Task): Task = if (lat != null && lng != null) {
+        task.copy(
+            locationLabel = locationLabel?.trim()?.takeIf { it.isNotEmpty() },
+            lat = lat,
+            lng = lng,
+            radiusMeters = placeRadius.coerceIn(MIN_RADIUS_METERS, MAX_RADIUS_METERS),
+            locationTrigger = placeTrigger,
+        )
+    } else {
+        task.copy(locationLabel = null, lat = null, lng = null, radiusMeters = null, locationTrigger = null)
+    }
 
     fun toDraft() = TaskDraft(
         title = title,
@@ -76,7 +161,8 @@ data class TaskForm(
      * A three-way merge for a save that met a newer copy of the task ([theirs], e.g. Done tapped on a reminder moved
      * it to next month): every field the user changed since [base] (the form as loaded) keeps the user's value,
      * everything else takes the newer one. The schedule (due date, time, repeat rule) moves as one, so a rule never
-     * lands on a date it doesn't fit; so do the lead time and whether it was picked by hand.
+     * lands on a date it doesn't fit; so do the lead time and whether it was picked by hand, and the place (its five
+     * fields and the typed coordinates), so a name never lands on another place's coordinates.
      */
     fun mergedOnto(base: TaskForm, theirs: TaskForm): TaskForm {
         fun <T> pick(mine: T, loaded: T, newer: T): T = if (mine != loaded) mine else newer
@@ -86,6 +172,7 @@ data class TaskForm(
             Triple(theirs.dueDate, theirs.dueTime, theirs.recurrence),
         )
         val lead = pick(leadMinutes to leadOverridden, base.leadMinutes to base.leadOverridden, theirs.leadMinutes to theirs.leadOverridden)
+        val place = pick(placeOnly(), base.placeOnly(), theirs.placeOnly())
         return TaskForm(
             title = pick(title, base.title, theirs.title),
             kind = pick(kind, base.kind, theirs.kind),
@@ -97,8 +184,24 @@ data class TaskForm(
             leadMinutes = lead.first,
             leadOverridden = lead.second,
             notes = pick(notes, base.notes, theirs.notes),
+            locationLabel = place.locationLabel,
+            lat = place.lat,
+            lng = place.lng,
+            radiusMeters = place.radiusMeters,
+            locationTrigger = place.locationTrigger,
+            coordinatesText = place.coordinatesText,
         )
     }
+
+    /** Just the place, as one value for [mergedOnto]. */
+    private fun placeOnly() = TaskForm(
+        locationLabel = locationLabel,
+        lat = lat,
+        lng = lng,
+        radiusMeters = radiusMeters,
+        locationTrigger = locationTrigger,
+        coordinatesText = coordinatesText,
+    )
 
     /** A bill filed under "Other" moves to "Bills"; the lead time follows unless it was overridden. */
     fun withKind(kind: TaskKind): TaskForm {
@@ -176,6 +279,12 @@ data class TaskForm(
             leadMinutes = leadMinutes,
             leadOverridden = leadOverridden,
             notes = notes,
+            locationLabel = locationLabel,
+            lat = lat,
+            lng = lng,
+            radiusMeters = radiusMeters,
+            locationTrigger = locationTrigger,
+            coordinatesText = coordinatesText.ifEmpty { null },
         ),
     )
 
@@ -196,6 +305,12 @@ data class TaskForm(
                 leadMinutes = saved.leadMinutes,
                 leadOverridden = saved.leadOverridden,
                 notes = saved.notes,
+                locationLabel = saved.locationLabel,
+                lat = saved.lat,
+                lng = saved.lng,
+                radiusMeters = saved.radiusMeters,
+                locationTrigger = saved.locationTrigger,
+                coordinatesText = saved.coordinatesText.orEmpty(),
             )
         }.getOrNull()
 
@@ -215,12 +330,21 @@ data class TaskForm(
                 leadMinutes = task.leadMinutes,
                 leadOverridden = task.leadMinutes != defaultLeadMinutes(task.kind, task.category),
                 notes = task.notes.orEmpty(),
+                locationLabel = task.locationLabel,
+                lat = task.lat,
+                lng = task.lng,
+                radiusMeters = task.radiusMeters,
+                locationTrigger = task.locationTrigger,
+                coordinatesText = if (task.lat != null && task.lng != null) formatCoordinates(task.lat, task.lng) else "",
             )
         }
     }
 }
 
-/** [TaskForm] as plain values, for SavedStateHandle. Dates are ISO strings, the rule is its stored form. */
+/**
+ * [TaskForm] as plain values, for SavedStateHandle. Dates are ISO strings, the rule is its stored form. The place
+ * fields (v3) default to null, so a form saved before them still reads.
+ */
 @Serializable
 private data class SavedForm(
     val title: String,
@@ -233,4 +357,10 @@ private data class SavedForm(
     val leadMinutes: Int,
     val leadOverridden: Boolean,
     val notes: String,
+    val locationLabel: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val radiusMeters: Int? = null,
+    val locationTrigger: LocationTrigger? = null,
+    val coordinatesText: String? = null,
 )

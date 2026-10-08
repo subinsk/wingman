@@ -206,13 +206,17 @@ class SuggestionExtractorEdgeTest {
 
     @Test
     fun `amount picks the due one`() {
-        assertEquals("₹12,345", Amounts.due("Min due Rs 620. Total due Rs 12,345.00"))
-        assertEquals("₹499", Amounts.due("Rs 499 is due on 18 Oct"))
+        assertEquals("₹12,345", Amounts.due("Min due Rs 620. Total due Rs 12,345.00")?.display)
+        assertEquals("₹499", Amounts.due("Rs 499 is due on 18 Oct")?.display)
         assertNull(Amounts.due("Recharge with Rs 299 and get 2GB/day"))
         assertNull(Amounts.due("Call 121 for help, 24 hrs 500 times"))
         // Strict mode ignores a bare "amount".
         assertNull(Amounts.due("Recharge amount Rs 299", strict = true))
-        assertEquals("₹299", Amounts.due("Recharge amount Rs 299"))
+        assertEquals("₹299", Amounts.due("Recharge amount Rs 299")?.display)
+        // Zero and credit balances say nothing is due.
+        assertEquals(DueAmount("₹0", nothingDue = true), Amounts.due("Total Amt Due Rs 0.00"))
+        assertEquals(DueAmount("₹1,250", nothingDue = true), Amounts.due("Total due Rs 1,250.00 Cr"))
+        assertEquals(DueAmount("₹1,250", nothingDue = false), Amounts.due("Total due Rs 1,250.00 by 05 Nov"))
     }
 
     // ---- Filters on their own --------------------------------------------------------------------------------

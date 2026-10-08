@@ -43,8 +43,10 @@ class CalendarScanner @Inject constructor(
         val events = runCatching { query(from - DAY_MS, to) }
             .onFailure { Log.w(TAG, "Couldn't read the calendar", it) }
             .getOrNull() ?: return@withContext 0
-        val (seen, added) = ingest.fromCalendar(events)
-        repository.forgetUnseenCalendar(from, to, seen)
+        // Forget NEW suggestions of instances that moved or went away *first*, so a moved event's old row can't block
+        // its new one through the same-day fingerprint.
+        repository.forgetUnseenCalendar(from, to, ingest.calendarKeys(events))
+        val added = ingest.fromCalendar(events)
         settings.lastCalendarScanAt = from
         Log.i(TAG, "Calendar scan: ${events.size} instances in $days days, $added suggestions")
         added

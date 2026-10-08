@@ -60,8 +60,10 @@ class WingmanApp : Application(), Configuration.Provider {
         // Labels may have gone stale while the process was dead (a missed midnight run, a reboot).
         widgetUpdater.requestRefresh()
         appScope.launch { WidgetPreviews.publishIfNeeded(this@WingmanApp) }
-        // v3. Play services may have dropped every geofence (force-stop, reboot) without telling us: re-add from Room.
-        appScope.launch { geofences.reRegisterAll() }
+        // v3. Geofences: a forced re-add only when a reboot or force-stop may have wiped them (sentinel), else a plain
+        // sync (off the main thread); then a sync on each return to the foreground and when location comes back on.
+        geofences.onAppStart()
+        geofences.observeForeground()
         // v3 "Wingman noticed": the daily SMS/calendar scan, plus one now when either permission is granted.
         appScope.launch { SuggestionScanWorker.schedule(this@WingmanApp) }
         // v4 Gmail sync: the daily run exists only while signed in, switched on and consent is current.

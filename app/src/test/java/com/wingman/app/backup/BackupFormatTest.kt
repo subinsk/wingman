@@ -144,6 +144,21 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `looksLikeBackup turns other files away from their first bytes`() {
+        assertTrue(BackupFormat.looksLikeBackup(encode().copyOf(BackupFormat.PEEK_BYTES)))
+        assertTrue(BackupFormat.looksLikeBackup("WGMX\u0001".toByteArray()))
+        assertTrue(BackupFormat.looksLikeBackup("\uFEFF  \n\t{".toByteArray()))
+        // An MP4, a JPEG, a zip, text, empty, only spaces.
+        assertTrue(!BackupFormat.looksLikeBackup(byteArrayOf(0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70)))
+        assertTrue(!BackupFormat.looksLikeBackup(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
+        assertTrue(!BackupFormat.looksLikeBackup("PK\u0003\u0004".toByteArray()))
+        assertTrue(!BackupFormat.looksLikeBackup("Dear landlord, {".toByteArray()))
+        assertTrue(!BackupFormat.looksLikeBackup(ByteArray(0)))
+        assertTrue(!BackupFormat.looksLikeBackup("     ".toByteArray()))
+        assertTrue(!BackupFormat.looksLikeBackup("WGM".toByteArray()))
+    }
+
+    @Test
     fun `a UTF-8 byte order mark is fine`() {
         val (_, back) = BackupFormat.decode("﻿".toByteArray() + encode())
         assertEquals(snapshot, back)

@@ -37,7 +37,8 @@ class VoiceParserTest {
         }
     }
 
-    private val clip = WavWriter.wav(ShortArray(16_000) { (it % 100).toShort() })
+    /** One second of a 220 Hz tone at about -16 dBFS: loud enough to be sent to the model. */
+    private val clip = WavWriter.wav(ShortArray(16_000) { (5_000 * kotlin.math.sin(2 * Math.PI * 220 * it / 16_000)).toInt().toShort() })
     private val context = ParseContext(ZonedDateTime.of(2026, 10, 8, 9, 0, 0, 0, ZoneId.of("Asia/Kolkata")), emptyList())
 
     @Test
@@ -69,6 +70,41 @@ class VoiceParserTest {
                 assertTrue(parser.inputs.isEmpty())
             }
         }
+    }
+
+    @Test
+    fun `a silent or near-silent clip doesn't reach the model`() = runBlocking {
+        val engine = FakeAudio { "buy milk" } // what E4B invented for 2 s of silence
+        val quiet = listOf(
+            WavWriter.wav(ShortArray(32_000)), // digital silence
+            WavWriter.wav(ShortArray(32_000) { ((it % 7) * 60 - 180).toShort() }), // hiss, peak 180
+            WavWriter.wav(ShortArray(32_000) { if (it == 100) 2_000 else 20 }), // one click, RMS ~ 25
+        )
+        for (wav in quiet) {
+            try {
+                VoiceParser(engine, RecordingParser()).transcribe(wav)
+                fail()
+            } catch (e: NoSpeechException) {
+                // expected
+            }
+        }
+        assertTrue(engine.clips.isEmpty())
+    }
+
+    @Test
+    fun `isSilent thresholds`() {
+        fun tone(amplitude: Int) = WavWriter.wav(ShortArray(16_000) { (amplitude * kotlin.math.sin(it / 5.0)).toInt().toShort() })
+        assertTrue(isSilent(tone(400), WavInfo.parse(tone(400))!!)) // peak under 500
+        assertTrue(!isSilent(tone(2_000), WavInfo.parse(tone(2_000))!!))
+        assertTrue(isSilent(WavWriter.wav(ShortArray(0)), WavInfo.parse(WavWriter.wav(ShortArray(0)))!!))
+    }
+
+    @Test
+    fun `the prompt asks for digits and an explicit no-speech token`() {
+        val user = VoiceParser.TRANSCRIBE_PROMPT.user
+        assertTrue(user.contains("Write numbers, dates and times in digits, like 5th, 12th, 6 pm."))
+        assertTrue(user.endsWith("If no words are spoken, reply exactly: NO_SPEECH"))
+        assertTrue(!user.contains("reply with nothing"))
     }
 
     @Test
@@ -136,9 +172,28 @@ class VoiceParserTest {
 
     @Test
     fun `cleanTranscript reads no-speech remarks as nothing`() {
-        for (reply in listOf("", "  \n ", "[silence]", "(no speech)", "<inaudible>", "Silence.", "No audio", "Nothing.", "The audio is silent.")) {
+        for (reply in listOf(
+            "", "  \n ", "[silence]", "(no speech)", "<inaudible>", "Silence.", "No audio", "Nothing.", "The audio is silent.",
+            "NO_SPEECH", "no_speech", "None", "Okay, I'm ready.", "OK, I'm listening.", "I'm ready!", "Sure, go ahead.",
+            "Please provide the audio.", "\"NO_SPEECH\"",
+        )) {
             assertNull("\"$reply\"", cleanTranscript(reply))
         }
+    }
+
+    @Test
+    fun `cleanTranscript writes a_m_ and p_m_ the way the time grammar reads them`() {
+        assertEquals("Remind me to call mom tomorrow at 6 pm", cleanTranscript("Remind me to call mom tomorrow at 6 p.m."))
+        assertEquals("Meeting at 7:30 am today", cleanTranscript("Meeting at 7:30 A.M. today"))
+        assertEquals("Gym at 6 am", cleanTranscript("Gym at 6a.m."))
+        assertEquals("Call A. Mehta at 5 pm", cleanTranscript("Call A. Mehta at 5 P. M."))
+        assertEquals("Buy milk at 6 pm", cleanTranscript("Buy milk at 6 pm"))
+    }
+
+    @Test
+    fun `cleanTranscript keeps sentences that merely contain those words`() {
+        assertEquals("I'm ready to pay rent", cleanTranscript("I'm ready to pay rent"))
+        assertEquals("None of the bills are paid", cleanTranscript("None of the bills are paid"))
     }
 
     @Test

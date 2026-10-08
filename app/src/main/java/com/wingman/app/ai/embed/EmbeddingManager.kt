@@ -118,9 +118,17 @@ class EmbeddingManager @Inject constructor(
 
     /**
      * Embeds [texts] (already prefixed, see [EmbeddingText]) and returns one [EmbeddingText.DIM]-d, L2-normalised
-     * vector each, in order. Throws [AiUnavailableException] when the model can't run.
+     * vector each, in order. Throws [AiUnavailableException] when the model can't run, or the first text's error.
      */
-    suspend fun embed(texts: List<String>): List<FloatArray> {
+    suspend fun embed(texts: List<String>): List<FloatArray> =
+        embedEach(texts).mapIndexed { i, v -> v ?: throw AiUnavailableException("The embedding model couldn't read text ${i + 1}.") }
+
+    /**
+     * Like [embed], but one text failing natively (an odd character sequence, an input the engine refuses) gives
+     * null for that text and the rest go on, so one bad task can't stall the index. Texts are cut to
+     * [EmbeddingText.MAX_TEXT_CHARS] first. Throws [AiUnavailableException] when the model can't run at all.
+     */
+    suspend fun embedEach(texts: List<String>): List<FloatArray?> {
         if (texts.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
             lock.withLock {
@@ -130,13 +138,20 @@ class EmbeddingManager @Inject constructor(
                     guarded {
                         val current = engine ?: throw AiUnavailableException("The embedding model isn't loaded.")
                         val options = EmbeddingOptions(normalize = true, outputSize = EmbeddingText.DIM)
-                        texts.map { current.computeEmbedding(listOf(InputData.Text(it)), options).embedding }
+                        texts.map { text ->
+                            try {
+                                current.computeEmbedding(listOf(InputData.Text(EmbeddingText.fit(text))), options).embedding
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Embedding one text failed (${text.length} chars); skipping it", e)
+                                null
+                            }
+                        }
                     }
                 }
                 lastEmbedMs = SystemClock.elapsedRealtime() - started
                 scheduleRelease()
                 // Whatever the engine did with outputSize: cut to DIM and normalise here, so stored vectors agree.
-                raw.map { Vectors.truncateAndNormalize(it, EmbeddingText.DIM) }
+                raw.map { v -> v?.takeIf { it.isNotEmpty() }?.let { Vectors.truncateAndNormalize(it, EmbeddingText.DIM) } }
             }
         }
     }

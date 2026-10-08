@@ -3,12 +3,24 @@ package com.wingman.app.domain.suggest
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.MonthDay
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 // Dates and times as Indian SMS write them, plus the "anchor" words that make a date a due date. Positions are
 // indexes into the (normalized) message, so a rule can tell which date sits right after "due on".
 
-/** A date found at [start]..[end) of the text. [explicitYear]: the text gave the year (not inferred, not relative). */
-internal data class DateHit(val start: Int, val end: Int, val date: LocalDate, val explicitYear: Boolean)
+/**
+ * A date found at [start]..[end) of the text. [explicitYear]: the text gave the year (not inferred, not relative).
+ * [monthDay]: set when the text gave no year and the year was inferred, so a past-tense rule can pick another one.
+ */
+internal data class DateHit(
+    val start: Int,
+    val end: Int,
+    val date: LocalDate,
+    val explicitYear: Boolean,
+    val monthDay: MonthDay? = null,
+)
 
 private val I = setOf(RegexOption.IGNORE_CASE)
 
@@ -16,11 +28,21 @@ private const val MONTHS =
     "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|" +
         "nov(?:ember)?|dec(?:ember)?)(?![a-z])"
 
-// What may not follow a 2-digit year or a day: the digits of a time ("18 Oct 10:30", "14 Oct 10 AM").
-private const val NOT_TIME = """(?!\d|[:.]\d|\s*(?:am|pm|a\.m|p\.m|hrs?|hours)\b)"""
+// What may not follow a year or a day: the digits of a time ("18 Oct 10:30", "14 Oct 10 AM") or a number that
+// belongs to what comes next ("18 Oct 28 days", "10 GB", "36% p.a.", "24x7").
+private const val NOT_TIME =
+    """(?!\d|[:.]\d|\s*(?:am|pm|a\.m|p\.m|hrs?|hours|days?|gb|mb|months?)\b|\s*%|x\d)"""
 
-/** "18 Oct", "18th Oct", "18-Oct-26", "18 October 2026", "18th of October". */
-private val DAY_MONTH = Regex("""(?<!\d)(\d{1,2})(?:st|nd|rd|th)?(?:\s*of)?[\s\-./]*$MONTHS\.?(?:[\s\-.,']{1,3}(\d{4}|\d{2})$NOT_TIME)?""", I)
+/**
+ * "18 Oct", "18th Oct", "18-Oct-26", "18 October 2026", "18th of October". A 4-digit year may follow ", " or ". ";
+ * a 2-digit one only "-", "/", "'" or one space, never a full stop ("due 18 Oct. 10 GB data" has no year).
+ * Groups: 1 day, 2 month, 3 the whole year part, 4 a 4-digit year, 5 a 2-digit year.
+ */
+private val DAY_MONTH = Regex(
+    """(?<!\d)(\d{1,2})(?:st|nd|rd|th)?(?:\s*of)?[\s\-./]*$MONTHS\.?""" +
+        """((?:[\s\-.,'/]{1,3}(\d{4})|(?<!\.)(?:[\-/']|\s)(\d{2}))$NOT_TIME)?""",
+    I,
+)
 
 /** "Oct 18", "Oct 18th", "October 18, 2026". */
 private val MONTH_DAY = Regex("""(?<![a-z])$MONTHS\.?\s*(\d{1,2})(?:st|nd|rd|th)?$NOT_TIME(?:,?\s*(\d{4})(?!\d))?""", I)
@@ -31,8 +53,8 @@ private val NUMERIC = Regex("""(?<![\d/.\-])(\d{1,2})([/\-.])(\d{1,2})\2(\d{4}|\
 /** "2026-10-20". */
 private val ISO = Regex("""(?<![\d\-])(\d{4})-(\d{2})-(\d{2})(?![\d\-])""")
 
-/** "20/10": day/month without a year (slash only; "7-8" and "10.30" are times). */
-private val DAY_SLASH_MONTH = Regex("""(?<![\d/.\-])(\d{1,2})/(\d{1,2})(?![\d/])""")
+/** "20/10": day/month without a year (slash only; "7-8" and "10.30" are times). Never "24/7". */
+private val DAY_SLASH_MONTH = Regex("""(?<![\d/.\-])(?!24/7(?!\d))(\d{1,2})/(\d{1,2})(?![\d/])""")
 
 private val RELATIVE_DAY = Regex("""\b(day after tomorrow|today|tonight|tomorrow|tmrw|tmr)\b""", I)
 
@@ -46,8 +68,13 @@ private val NUMBER_WORDS = mapOf(
     "ten" to 10, "fifteen" to 15, "thirty" to 30,
 )
 
-/** An undated-year date further back than this is taken as next year's ("05 Jan" received on 20 Dec). */
-private const val YEAR_ROLLOVER_DAYS = 60L
+/** A year-less date is put in the year that lands it in [today − 60 days, today + 305 days]. */
+private const val WINDOW_PAST_DAYS = 60L
+private const val WINDOW_AHEAD_DAYS = 305L
+
+/** A written 2-digit year this far out is more likely a number from the next phrase than a year. */
+private const val TWO_DIGIT_YEAR_PAST_DAYS = 30L
+private const val TWO_DIGIT_YEAR_AHEAD_DAYS = 400L
 
 internal object DateFinder {
 
@@ -55,24 +82,46 @@ internal object DateFinder {
     fun find(text: String, today: LocalDate): List<DateHit> {
         val hits = mutableListOf<DateHit>()
         DAY_MONTH.findAll(text).forEach { m ->
-            val (d, mon, y) = m.destructured
-            date(today, y, monthOf(mon), d.toInt())?.let { hits += DateHit(m.range.first, m.range.last + 1, it.first, it.second) }
+            val day = m.groupValues[1].toInt()
+            val month = monthOf(m.groupValues[2])
+            val yearPart = m.groups[3]
+            val year4 = m.groupValues[4]
+            val year2 = m.groupValues[5]
+            val start = m.range.first
+            val end = m.range.last + 1
+            if (year4.isNotEmpty()) {
+                explicit(year4.toInt(), month, day)?.let { hits += DateHit(start, end, it, explicitYear = true) }
+                return@forEach
+            }
+            if (year2.isNotEmpty()) {
+                val d = explicit(2000 + year2.toInt(), month, day)
+                if (d != null && !d.isBefore(today.minusDays(TWO_DIGIT_YEAR_PAST_DAYS)) &&
+                    !d.isAfter(today.plusDays(TWO_DIGIT_YEAR_AHEAD_DAYS))
+                ) {
+                    hits += DateHit(start, end, d, explicitYear = true)
+                    return@forEach
+                }
+                // Not a plausible year: the date ends at the month, and the number is someone else's.
+                yearless(today, month, day)?.let { hits += DateHit(start, yearPart!!.range.first, it, false, MonthDay.of(month, day)) }
+                return@forEach
+            }
+            yearless(today, month, day)?.let { hits += DateHit(start, end, it, false, MonthDay.of(month, day)) }
         }
         MONTH_DAY.findAll(text).forEach { m ->
             val (mon, d, y) = m.destructured
-            date(today, y, monthOf(mon), d.toInt())?.let { hits += DateHit(m.range.first, m.range.last + 1, it.first, it.second) }
+            add(hits, m, today, y, monthOf(mon), d.toInt())
         }
         NUMERIC.findAll(text).forEach { m ->
             val (d, _, mon, y) = m.destructured
-            date(today, y, mon.toInt(), d.toInt())?.let { hits += DateHit(m.range.first, m.range.last + 1, it.first, it.second) }
+            add(hits, m, today, y, mon.toInt(), d.toInt())
         }
         ISO.findAll(text).forEach { m ->
             val (y, mon, d) = m.destructured
-            date(today, y, mon.toInt(), d.toInt())?.let { hits += DateHit(m.range.first, m.range.last + 1, it.first, it.second) }
+            add(hits, m, today, y, mon.toInt(), d.toInt())
         }
         DAY_SLASH_MONTH.findAll(text).forEach { m ->
             val (d, mon) = m.destructured
-            date(today, "", mon.toInt(), d.toInt())?.let { hits += DateHit(m.range.first, m.range.last + 1, it.first, it.second) }
+            add(hits, m, today, "", mon.toInt(), d.toInt())
         }
         RELATIVE_DAY.findAll(text).forEach { m ->
             val plus = when (m.value.lowercase()) {
@@ -95,30 +144,48 @@ internal object DateFinder {
         return kept
     }
 
+    /**
+     * The year-less [month]/[day] in whichever of last, this or next year falls in [today − 60 days, today + 305
+     * days] ("05 Jan" on 20 Dec is next January; "30 Dec" on 5 Jan is last December). Null for 29 Feb with no leap
+     * year in reach.
+     */
+    fun yearless(today: LocalDate, month: Int, day: Int): LocalDate? {
+        val options = (-1..1).mapNotNull { explicit(today.year + it, month, day) }
+        return options.firstOrNull {
+            !it.isBefore(today.minusDays(WINDOW_PAST_DAYS)) && !it.isAfter(today.plusDays(WINDOW_AHEAD_DAYS))
+        } ?: options.minByOrNull { abs(ChronoUnit.DAYS.between(today, it)) }
+    }
+
+    /** The latest [monthDay] on or before [today]: for "expired on 30 Dec", "was due on 05 Aug". */
+    fun lastOnOrBefore(today: LocalDate, monthDay: MonthDay): LocalDate? =
+        (0 downTo -4).asSequence()
+            .mapNotNull { explicit(today.year + it, monthDay.monthValue, monthDay.dayOfMonth) }
+            .firstOrNull { !it.isAfter(today) }
+
+    private fun add(hits: MutableList<DateHit>, m: MatchResult, today: LocalDate, year: String, month: Int, day: Int) {
+        val start = m.range.first
+        val end = m.range.last + 1
+        if (year.isEmpty()) {
+            yearless(today, month, day)?.let { hits += DateHit(start, end, it, false, MonthDay.of(month, day)) }
+        } else {
+            val y = if (year.length == 2) 2000 + year.toInt() else year.toInt()
+            explicit(y, month, day)?.let { hits += DateHit(start, end, it, explicitYear = true) }
+        }
+    }
+
     private fun monthOf(name: String): Int = when (name.lowercase().take(3)) {
         "jan" -> 1; "feb" -> 2; "mar" -> 3; "apr" -> 4; "may" -> 5; "jun" -> 6
         "jul" -> 7; "aug" -> 8; "sep" -> 9; "oct" -> 10; "nov" -> 11; else -> 12
     }
 
-    /** The date and whether its year was written; null for an impossible date (31/02) or a silly year. */
-    private fun date(today: LocalDate, year: String, month: Int, day: Int): Pair<LocalDate, Boolean>? {
-        if (year.isNotEmpty()) {
-            val y = if (year.length == 2) 2000 + year.toInt() else year.toInt()
-            if (y !in 2000..2099) return null
-            return of(y, month, day)?.let { it to true }
+    /** The date, or null for an impossible one (31/02) or a year outside 2000–2099. */
+    private fun explicit(y: Int, m: Int, d: Int): LocalDate? {
+        if (y !in 2000..2099) return null
+        return try {
+            LocalDate.of(y, m, d)
+        } catch (_: DateTimeException) {
+            null
         }
-        val thisYear = of(today.year, month, day)
-        return when {
-            thisYear == null -> of(today.year + 1, month, day)?.let { it to false } // 29 Feb next (leap) year
-            thisYear.isBefore(today.minusDays(YEAR_ROLLOVER_DAYS)) -> of(today.year + 1, month, day)?.let { it to false }
-            else -> thisYear to false
-        }
-    }
-
-    private fun of(y: Int, m: Int, d: Int): LocalDate? = try {
-        LocalDate.of(y, m, d)
-    } catch (_: DateTimeException) {
-        null
     }
 }
 
@@ -208,7 +275,7 @@ internal val PAY_ANCHOR = Regex(
 
 /** Words that make the next date an end date: "expires on", "valid till", "ends on", "renewal date", "lapse". */
 internal val EXPIRY_ANCHOR = Regex(
-    """\bexpir(?:es|ing|y|e|ed)\b|\bvalid(?:ity)?\b|\b(?:ends?|ending|ended)\b|\brenewal\b|\b(?:renew|recharge)\s+(?:by|before|on)\b|\blaps(?:es?|ing)\b""" +
+    """\bexpir(?:es|ing|y|e|ed)\b|\bvalid(?:ity)?\b|\b(?:ends?|ending|ended)\b|\brenewal\b|\b(?:renew|recharge)\s+(?:by|before|on)\b|\blaps(?:es?|ing|ed)\b""" +
         """|\b(?:lasts?|sufficient)\s+(?:till|until|upto|up\s+to)\b|\b(?:deactivat|disconnect|suspend)(?:ed|ion)\b""",
     I,
 )
@@ -239,8 +306,31 @@ private val RANGE_TO = Regex("""^\s*(?:to|till|until|upto|-)\s*$""", I)
 
 private const val MAX_FILLER = 60
 
-/** A date and how far it sits from its anchor (shorter is tighter). */
-internal data class Anchored(val hit: DateHit, val gap: Int)
+/** A date and how far it sits from its anchor (shorter is tighter). [past]: the anchor is past tense ("expired on"). */
+internal data class Anchored(val hit: DateHit, val gap: Int, val past: Boolean = false)
+
+/** Anchors that say the date has gone by: "expired on", "lapsed on", "was due on", "has been suspended on". */
+private val PAST_ANCHOR_WORD = Regex("""^(?:expired|ended|lapsed|deactivated|disconnected|suspended)$""", I)
+private val FUTURE_BEFORE = Regex("""\b(?:will|shall|would|to|may|might|can)\s+(?:be\s+|get\s+|have\s+)?(?:auto[- ]?)?$""", I)
+private val WAS_BEFORE = Regex("""\b(?:was|were|had\s+been|became)\s+$""", I)
+
+/** Past-tense words anywhere in a message, for dates whose own anchor doesn't say ("LIC lapsed, premium due on 10 Jul"). */
+private val PAST_WORD = Regex("""\b(?:expired|ended|lapsed|deactivated|disconnected|suspended|overdue)\b|\b(?:was|were)\s+due\b""", I)
+
+/** Whether anchor [a] in [text] is past tense. */
+private fun isPastAnchor(text: String, a: MatchResult): Boolean {
+    val before = text.substring(maxOf(0, a.range.first - 24), a.range.first)
+    val word = a.value.lowercase()
+    return (PAST_ANCHOR_WORD.matches(word) && !FUTURE_BEFORE.containsMatchIn(before)) ||
+        (word.startsWith("due") && WAS_BEFORE.containsMatchIn(before))
+}
+
+/** Whether [text] says something already lapsed or fell due (and not "will be deactivated"). */
+internal fun hasPastWord(text: String): Boolean = PAST_WORD.findAll(text).any { m ->
+    val w = m.value.lowercase()
+    w.startsWith("was") || w.startsWith("were") || w == "overdue" ||
+        !FUTURE_BEFORE.containsMatchIn(text.substring(maxOf(0, m.range.first - 24), m.range.first))
+}
 
 /**
  * The date most tightly tied to one of [anchors] in [text]: the date right after an anchor with only filler words
@@ -256,7 +346,9 @@ internal fun anchoredDate(text: String, dates: List<DateHit>, vararg anchors: Re
                 if (!FILLER.matches(text.substring(end, hit.start))) continue
                 val gap = hit.start - end
                 val b = best
-                if (b == null || gap < b.gap || (gap == b.gap && hit.start < b.hit.start)) best = Anchored(hit, gap)
+                if (b == null || gap < b.gap || (gap == b.gap && hit.start < b.hit.start)) {
+                    best = Anchored(hit, gap, isPastAnchor(text, a))
+                }
             }
         }
     }

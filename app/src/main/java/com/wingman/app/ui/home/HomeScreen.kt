@@ -62,6 +62,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -108,6 +109,7 @@ import com.wingman.app.ui.theme.Overdue
 import com.wingman.app.ui.theme.SoftViolet
 import com.wingman.app.ui.theme.Sunny
 import com.wingman.app.ui.theme.Violet
+import com.wingman.app.ui.theme.VioletPressed
 
 @Composable
 fun HomeScreen(
@@ -124,6 +126,8 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val modelStatus by viewModel.modelStatus.collectAsStateWithLifecycle()
+    val noticed by viewModel.noticed.collectAsStateWithLifecycle()
+    var expandedNotice by rememberSaveable { mutableStateOf<Long?>(null) }
     var draft by rememberSaveable { mutableStateOf("") }
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val holdMs = completeHoldMs()
@@ -234,7 +238,17 @@ fun HomeScreen(
                             .padding(bottom = 16.dp),
                     )
                 }
-                // "Wingman noticed" is hidden until Gmail/SMS land (v3–v4).
+                // "Wingman noticed" (v3/v4): only when there's something; cards fade in and out as they come and go.
+                if (noticed.isNotEmpty()) {
+                    noticedSection(
+                        rows = noticed,
+                        expanded = expandedNotice,
+                        onToggle = { id -> expandedNotice = if (expandedNotice == id) null else id },
+                        onAdd = { viewModel.addSuggestion(it.id) },
+                        onDismiss = { viewModel.dismissSuggestion(it.id) },
+                        entrance = { index -> Modifier.staggeredEntrance(entrance, index) },
+                    )
+                }
                 if (state.nothingOpen) {
                     item(key = "empty") {
                         EmptyState(
@@ -257,8 +271,8 @@ fun HomeScreen(
                         Modifier.staggeredEntrance(entrance, index)
                     }
                 }
-                // Question chips (Home.html). "What's due this week?" is answered in code, so it works without
-                // the model. "When did I last pay electricity?" waits for v3's memory search.
+                // Question chips (Home.html). Both questions are answered in code (the week's list, and v3's history
+                // search), so they work without the model.
                 item(key = "chips") {
                     FlowRow(
                         modifier = Modifier.animateItem().staggeredEntrance(entrance, 3).padding(top = 16.dp),
@@ -266,6 +280,8 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         QuestionChip(WEEK_QUESTION) { onAskQuery(WEEK_QUESTION, QueryFilter.DUE_THIS_WEEK) }
+                        // Answered from the completion history (v3), no model needed.
+                        QuestionChip(MEMORY_QUESTION) { onAsk(MEMORY_QUESTION) }
                         QuestionChip("Add a bill", onAddBill)
                         QuestionChip("Add a task", onAddTask)
                     }
@@ -276,6 +292,7 @@ fun HomeScreen(
 }
 
 private const val WEEK_QUESTION = "What's due this week?"
+private const val MEMORY_QUESTION = "When did I last pay electricity?"
 
 @Composable
 private fun QuestionChip(text: String, onClick: () -> Unit) {
@@ -545,6 +562,65 @@ private fun androidx.compose.foundation.lazy.LazyListScope.upNextSection(
     }
     item(key = "upnext-bottom") {
         CardSegment(Modifier.animateItem().then(entrance(entranceIndex)), bottom = true) {
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** "Wingman noticed" as lazy items drawn as one card (like Up next), so cards can animate in and out. */
+private fun androidx.compose.foundation.lazy.LazyListScope.noticedSection(
+    rows: List<NoticedRowUi>,
+    expanded: Long?,
+    onToggle: (Long) -> Unit,
+    onAdd: (NoticedRowUi) -> Unit,
+    onDismiss: (NoticedRowUi) -> Unit,
+    entrance: (Int) -> Modifier,
+) {
+    item(key = "noticed-top") {
+        CardSegment(Modifier.animateItem().then(entrance(2)), top = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Wingman noticed",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                // How many are waiting, as a small soft badge.
+                Text(
+                    text = rows.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = VioletPressed,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(SoftViolet)
+                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                        .semantics { contentDescription = "${rows.size} waiting" },
+                )
+            }
+        }
+    }
+    items(rows, key = { "noticed-${it.id}" }) { row ->
+        CardSegment(
+            Modifier
+                .animateItem(fadeInSpec = Motion.enter(), placementSpec = Motion.itemPlacement, fadeOutSpec = Motion.exit(Motion.MEDIUM))
+                .then(entrance(2)),
+        ) {
+            if (row.id != rows.first().id) HorizontalDivider(thickness = 1.dp, color = Hairline)
+            NoticedRowView(
+                row = row,
+                expanded = expanded == row.id,
+                onToggle = { onToggle(row.id) },
+                onAdd = { onAdd(row) },
+                onDismiss = { onDismiss(row) },
+            )
+        }
+    }
+    item(key = "noticed-bottom") {
+        CardSegment(Modifier.animateItem().then(entrance(2)).padding(bottom = 16.dp), bottom = true) {
             Spacer(Modifier.height(8.dp))
         }
     }

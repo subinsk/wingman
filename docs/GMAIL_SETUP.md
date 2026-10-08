@@ -76,12 +76,14 @@ restricted scope, so it isn't worth doing for a personal app.
 
 - **Reads only.** The scope is `gmail.readonly`: it can't send, delete, label or change anything.
 - **Scans:** new mail since the last sync, leaving out the Promotions and Social tabs, spam, trash, drafts and your
-  sent mail. At most 200 emails per run. It reads each one's subject, sender, date and text (not attachments).
+  sent mail. At most 200 emails per run; if there's more (the first run, or after a long break), the older ones
+  are read on the following runs. It reads each one's subject, sender, date and text (not attachments).
 - **Skips:** OTPs and "verify your email" mails, sign-in and security alerts, receipts ("payment received"),
   promotions, deliveries and newsletters.
 - **Keeps on the phone:** the account address, the time of the last sync and a count summary. Found items are kept
   as suggestions (title, date, amount and a 200-character preview), like SMS ones. Tokens are never written to disk.
-- **Network:** the only connections are to `gmail.googleapis.com` (and Google's OAuth hosts). The app enforces that in
+- **Network:** the only connections are to `gmail.googleapis.com` (sign-in itself happens inside Google Play
+  services). The app enforces that in
   code and in its network security config. Nothing else in Wingman uses the internet. There are no analytics.
 - **Sign out** (Settings → Gmail) stops sync, revokes Wingman's access with Google and forgets the account.
   Suggestions you already have stay. You can also remove access at https://myaccount.google.com/connections.

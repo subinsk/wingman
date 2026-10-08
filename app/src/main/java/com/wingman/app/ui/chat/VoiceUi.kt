@@ -29,7 +29,7 @@ data class VoiceFailure(
     val retry: Boolean = false,
 )
 
-const val NO_SPEECH_TEXT = "I didn't catch anything. Try again a little closer to the mic."
+const val NO_SPEECH_TEXT = "I didn't catch anything. Try again?"
 const val VOICE_TIMEOUT_TEXT = "That took too long to make out. Try again, or type it?"
 const val MIC_PERMISSION_TEXT = "I need the microphone to listen. Your voice stays on the phone; I only turn it into text."
 

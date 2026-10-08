@@ -33,7 +33,9 @@ private const val DAY_MS = 24 * HOUR_MS
  * The alarms a task needs from [now] on, earliest first. Pure: the scheduler arms the earliest of them (every
  * firing re-plans the task, so the rest follow).
  *
- * Nothing for DONE/ARCHIVED or undated tasks. Every instant is after [now].
+ * Nothing for DONE/ARCHIVED or undated tasks, except an undated task that's **snoozed** (v3: a location reminder's
+ * "Tomorrow 9 AM", or a chat snooze): one FIRST at the snooze time (or a catch-up if that passed unhandled), so the
+ * snooze ends and the user hears about it. Every instant is after [now].
  *
  * **Snoozed** (status SNOOZED with a `snoozedUntil`): FIRST at the snooze time (or a catch-up, if the snooze
  * time passed without the alarm being handled), DUE at `dueAt` if importance 3 and it's still later, and the
@@ -52,9 +54,15 @@ private const val DAY_MS = 24 * HOUR_MS
  */
 fun reminderPlan(task: Task, now: Instant, zone: ZoneId, pendingCatchUp: Long? = null): List<PlannedReminder> {
     if (task.status != TaskStatus.ACTIVE && task.status != TaskStatus.SNOOZED) return emptyList()
-    val due = task.dueAt ?: return emptyList()
     val nowMs = now.toEpochMilli()
     val catchUp = pendingCatchUp?.takeIf { it > nowMs && it <= nowMs + CATCH_UP_DELAY_MS } ?: (nowMs + CATCH_UP_DELAY_MS)
+    val due = task.dueAt ?: run {
+        val snooze = task.snoozedUntil?.takeIf { task.status == TaskStatus.SNOOZED } ?: return emptyList()
+        return listOf(
+            if (snooze > nowMs) PlannedReminder(ReminderSlot.FIRST, snooze)
+            else PlannedReminder(ReminderSlot.FIRST, catchUp, catchUp = true),
+        )
+    }
     val nagStart = firstNagAt(due, zone)
     val important = task.importance >= Importance.HIGH
     val plan = mutableListOf<PlannedReminder>()

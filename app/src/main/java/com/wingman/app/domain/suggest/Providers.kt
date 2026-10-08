@@ -162,3 +162,90 @@ internal val HEALTH_PROVIDERS = listOf(
     brand("Aster", """\baster\s+(?:dm|hospital|clinic|cmi)\b"""),
     brand("Cloudnine", """\bcloudnine\b"""),
 )
+
+// ---- Sender hints ------------------------------------------------------------------------------------------------
+
+/** "AX-AIRTEL", "JD-JIOINF-S": a DLT header; group 1 is the header without its prefix and suffix. */
+private val DLT_HEADER_CODE = Regex("""^[A-Za-z]{2}-([A-Za-z0-9]{3,9})(?:-[A-Za-z])?$""")
+private val BARE_HEADER_CODE = Regex("""^(?=.*[A-Za-z])[A-Za-z0-9]{3,11}$""")
+
+/**
+ * Header codes that don't spell the brand the way a message would, mapped to words the brand tables above know.
+ * Searched in order (Airtel DTH before Airtel, JioFiber before Jio, HDFC Life before HDFC). A code not listed is used
+ * as it is, which covers "BESCOM", "MSEDCL", "BSNL", "HSBC", "DISHTV", "NETFLX"-style codes that already match.
+ */
+private val HEADER_CODES: List<Pair<Regex, String>> = listOf(
+    """^(?:AIRDTH|ARTDTH|AIRTDT)""" to "Airtel DTH",
+    """^(?:AIRXST|AIRFBR|AIRBRD)""" to "Airtel Xstream",
+    """^(?:AIRT|ARTL|AIRTL)""" to "Airtel",
+    """^(?:JIOFBR|JIOFIB|JIOAFB)""" to "JioFiber",
+    """^JIO""" to "Jio",
+    """^(?:VICARE|VIINFO|VIONE|VFCARE|VODAFN|VODAID|VIAPP)""" to "Vodafone Idea",
+    """^BSNL""" to "BSNL",
+    """^(?:HDFCLI|HDFCLF)""" to "HDFC Life",
+    """^(?:HDFCER|HDFCGI)""" to "HDFC Ergo",
+    """^HDFC""" to "HDFC",
+    """^(?:IPRU|ICIPRU|ICICPR)""" to "ICICI Prudential",
+    """^(?:ILOMBD|ICILOM|ICILMB)""" to "ICICI Lombard",
+    """^ICIC""" to "ICICI",
+    """^(?:SBILIF|SBILFE)""" to "SBI Life",
+    """^(?:SBIGEN|SBIGIC)""" to "SBI General",
+    """^(?:SBI|CBSSBI|ATMSBI)""" to "SBI",
+    """^AXIS""" to "Axis",
+    """^KOTAK""" to "Kotak",
+    """^AMEX""" to "American Express",
+    """^INDUS""" to "IndusInd",
+    """^(?:YESBNK|YESBK)""" to "Yes Bank",
+    """^RBL""" to "RBL",
+    """^IDFC""" to "IDFC",
+    """^(?:SCBANK|STANCB|SCBNK)""" to "Standard Chartered",
+    """^CITI""" to "Citi",
+    """^(?:ONECRD|ONECARD)""" to "OneCard",
+    """^(?:BAJAJF|BAJFIN|BFLFIN|BFDL|BJFIN)""" to "Bajaj Finance",
+    """^(?:TATACP|TCFSL|TCAPTL)""" to "Tata Capital",
+    """^(?:LICIND|LICIOS|LICPLC)""" to "LIC",
+    """^(?:STARHL|STARHI|STRHLT)""" to "Star Health",
+    """^(?:MAXLIF|MAXLFE)""" to "Max Life",
+    """^(?:NIVABU|NBHI)""" to "Niva Bupa",
+    """^CAREHL""" to "Care Health",
+    """^ACKO""" to "Acko",
+    """^(?:GODIGT|DIGITI)""" to "Digit insurance",
+    """^(?:MSEDCL|MAHADS|MAHAVT|MSEB)""" to "MSEDCL",
+    """^(?:TATAPW|TPDDL|TPCDDL|TPCODL)""" to "Tata Power",
+    """^(?:ADANIE|AEML)""" to "Adani Electricity",
+    """^BSES""" to "BSES",
+    """^(?:TNEB|TANGED)""" to "TANGEDCO",
+    """^(?:TORPWR|TORENT)""" to "Torrent Power",
+    """^IGL""" to "IGL",
+    """^(?:MGL|MAHGAS)""" to "Mahanagar Gas",
+    """^GUJGAS""" to "Gujarat Gas",
+    """^(?:TATAPL|TPLAY|TATASK|TSKY)""" to "Tata Play",
+    """^DISH""" to "Dish TV",
+    """^(?:D2H|VD2H)""" to "d2h",
+    """^SUNDIR""" to "Sun Direct",
+    """^(?:ACTFBR|ACTBRD|ACTFIB)""" to "ACT Fibernet",
+    """^HATHWY""" to "Hathway",
+    """^EXCITL""" to "Excitel",
+    """^NETFLX""" to "Netflix",
+    """^THYROC""" to "Thyrocare",
+    """^(?:LALPTH|LALPAT|DRLAL)""" to "Lal PathLabs",
+).map { (code, words) -> Regex(code, RegexOption.IGNORE_CASE) to words }
+
+/** App labels that hide the brand inside a word ("MyJio"). */
+private val LABEL_WORDS: List<Pair<Regex, String>> = listOf(
+    Regex("""\bmy\s?jio\b""", RegexOption.IGNORE_CASE) to "Jio",
+    Regex("""\bmy\s?airtel\b""", RegexOption.IGNORE_CASE) to "Airtel",
+)
+
+/**
+ * Words naming the sender, for brand lookup when the text names none. [hint] is an SMS address ("AX-AIRTEL",
+ * "JD-JIOINF-S", "VM-HDFCBK") or a notification's app label ("Airtel Thanks", "HDFC Bank"). Phone numbers give "".
+ */
+internal fun hintWords(hint: String?): String {
+    val h = hint?.trim().orEmpty()
+    if (h.isEmpty() || h.startsWith("+") || h.none { it.isLetter() }) return ""
+    val code = DLT_HEADER_CODE.matchEntire(h)?.groupValues?.get(1)
+        ?: h.takeIf { BARE_HEADER_CODE.matches(it) && it == it.uppercase() }
+    if (code != null) return HEADER_CODES.firstOrNull { it.first.containsMatchIn(code) }?.second ?: code
+    return listOf(h).plus(LABEL_WORDS.filter { it.first.containsMatchIn(h) }.map { it.second }).joinToString(" ")
+}

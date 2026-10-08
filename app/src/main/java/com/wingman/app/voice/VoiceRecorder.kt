@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -60,15 +61,17 @@ class VoiceRecorder @Inject constructor(@ApplicationContext private val context:
     private val _elapsedMs = MutableStateFlow(0L)
     val elapsedMs: StateFlow<Long> = _elapsedMs.asStateFlow()
 
-    @Volatile
-    private var stopRequested = false
+    private val stopLatch = StopLatch()
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /** Ends the recording in progress; [record] returns what was captured ([StopReason.STOPPED]). */
+    /**
+     * Ends the recording in progress; [record] returns what was captured ([StopReason.STOPPED]). A tap just before
+     * the recording starts counts too ([StopLatch]): that [record] returns an empty clip without opening the mic.
+     */
     fun stop() {
-        stopRequested = true
+        stopLatch.request(SystemClock.elapsedRealtime())
     }
 
     /**
@@ -78,11 +81,15 @@ class VoiceRecorder @Inject constructor(@ApplicationContext private val context:
     suspend fun record(maxMs: Int = MAX_CLIP_MS): VoiceClip = withContext(Dispatchers.IO) {
         if (!hasPermission()) throw MicPermissionException()
         if (!_recording.compareAndSet(expect = false, update = true)) throw VoiceRecordException("Already listening.")
-        stopRequested = false
         _elapsedMs.value = 0
         try {
+            if (stopLatch.begin(SystemClock.elapsedRealtime())) {
+                Log.i(TAG, "Stopped before it started")
+                return@withContext VoiceClip(WavWriter.wav(ShortArray(0)), 0, false, StopReason.STOPPED, VOICE_SAMPLE_RATE)
+            }
             capture(maxMs.coerceIn(1_000, MAX_CLIP_MS))
         } finally {
+            stopLatch.end()
             _level.value = 0f
             _recording.value = false
         }
@@ -115,7 +122,7 @@ class VoiceRecorder @Inject constructor(@ApplicationContext private val context:
                 val decision = detector.feed(chunk, read)
                 _level.value = detector.level
                 _elapsedMs.value = detector.elapsedMs
-                if (stopRequested) {
+                if (stopLatch.stopRequested) {
                     reason = StopReason.STOPPED
                     break
                 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.wingman.app.ai.AiSettings
 import com.wingman.app.ai.ModelFiles
 import com.wingman.app.ai.ModelManager
+import com.wingman.app.data.SuggestionRepository
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Priority
 import com.wingman.app.domain.Snooze
@@ -81,6 +82,7 @@ class HomeViewModel @Inject constructor(
     private val modelManager: dagger.Lazy<ModelManager>,
     private val messages: AppMessages,
     private val appScope: AppScope,
+    private val suggestions: SuggestionRepository,
 ) : ViewModel() {
 
     // Bumped on every resume so the greeting, date, model status and permission cards never go stale.
@@ -105,6 +107,42 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelStatus.QUIET)
 
     fun onResume() = resumeTick.update { it + 1 }
+
+    /** "Wingman noticed" (v3/v4): new suggestions from Gmail, SMS, notifications and the calendar, as cards. */
+    val noticed: StateFlow<List<NoticedRowUi>> =
+        combine(suggestions.observeNew(), minuteTicker(clock)) { rows, now ->
+            val zone = ZoneId.systemDefault()
+            rows.map { it.toNoticedRow(now, zone) }
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Add: the task is made (reminders and the widget follow), with Undo. Runs in the app scope. */
+    fun addSuggestion(id: Long) {
+        appScope.launch {
+            val taskId = try {
+                suggestions.accept(id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                messages.show("That didn't save. Try again?")
+                return@launch
+            } ?: return@launch
+            messages.showUndo("Added. I'll remind you.") { suggestions.undoAccept(id, taskId) }
+        }
+    }
+
+    /** "Not this one", with Undo. */
+    fun dismissSuggestion(id: Long) {
+        appScope.launch {
+            if (suggestions.dismiss(id)) {
+                messages.showUndo("Okay, I'll leave that one.") {
+                    suggestions.undoDismiss(id)
+                    true
+                }
+            }
+        }
+    }
 
     /** Rings tapped and still animating or completing (see [TaskCompleter.pending]). */
     val pending: StateFlow<Map<Long, Long>> = completer.pending

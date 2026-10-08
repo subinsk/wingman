@@ -10,17 +10,19 @@ import java.io.File
 class NetworkPolicyTest {
 
     @Test
-    fun allowsOnlyGoogleGmailAndOauthHostsOverHttps() {
+    fun allowsOnlyTheGmailApiOverHttps() {
+        assertEquals(setOf("gmail.googleapis.com"), NetworkPolicy.ALLOWED_HOSTS)
         assertTrue(NetworkPolicy.isAllowed("https://gmail.googleapis.com/gmail/v1/users/me/messages?q=after%3A1"))
-        assertTrue(NetworkPolicy.isAllowed("https://oauth2.googleapis.com/token"))
-        assertTrue(NetworkPolicy.isAllowed("https://www.googleapis.com/oauth2/v3/tokeninfo"))
-        assertTrue(NetworkPolicy.isAllowed("https://accounts.google.com/o/oauth2/revoke"))
         assertTrue(NetworkPolicy.isAllowed("https://GMAIL.googleapis.com:443/x"))
     }
 
     @Test
     fun refusesEverythingElse() {
         val refused = listOf(
+            // Google's OAuth hosts too: sign-in runs inside Play services, never in Wingman's process.
+            "https://oauth2.googleapis.com/token",
+            "https://www.googleapis.com/oauth2/v3/tokeninfo",
+            "https://accounts.google.com/o/oauth2/revoke",
             "http://gmail.googleapis.com/gmail/v1/users/me/profile", // cleartext
             "https://example.com/",
             "https://googleapis.com/",

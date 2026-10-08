@@ -21,12 +21,14 @@ import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
 
-/** One open task as a row: title, relative label, and the repeat rule in words. */
+/** One open task as a row: title, relative label, the repeat rule and the place in words. */
 data class TaskRowUi(
     val id: Long,
     val title: String,
     val label: DueLabel,
     val repeat: String?,
+    /** "At DMart · when you arrive" (v3 location reminder), or null. */
+    val place: String? = null,
     /** As shown; completing passes it back so a stale or repeated tap is refused. */
     val updatedAt: Long,
 )
@@ -36,6 +38,7 @@ fun Task.toRowUi(now: Instant, zone: ZoneId) = TaskRowUi(
     title = title,
     label = dueLabel(now, zone),
     repeat = recurrence?.let(Recurrence::parse)?.describe(),
+    place = describePlace(),
     updatedAt = updatedAt,
 )
 

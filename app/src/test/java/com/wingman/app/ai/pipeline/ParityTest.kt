@@ -95,6 +95,26 @@ class ParityTest {
     fun `v4 blind re-score matches the Python case by case`() =
         assertParity("v4 blind (rescore)", rescore(TestData.V4_BLIND_RESULTS, PipelineConfig.V4), 110)
 
+    /**
+     * v4.1 (v4 + number words + title cleanup) has no Python twin: it must give the Python v4 outcome on every
+     * recorded case except these, each of which is explained in NOTES.md ("v4.1").
+     */
+    private val v41Changes = mapOf<String, String>()
+
+    private fun assertV41(name: String, rows: List<Row>) {
+        println(summary(name, rows))
+        val bad = rows.filter { (it.kotlin != it.python && v41Changes[it.id] != it.kotlin) || (it.id in v41Changes && it.kotlin == it.python) }
+        rows.filter { it.kotlin != it.python }.forEach { println("  v4.1 changed ${it.id}: Python v4 ${it.python} -> Kotlin v4.1 ${it.kotlin} ${it.problems}") }
+        assertTrue("unexpected v4.1 changes for ${bad.map { it.id }}", bad.isEmpty())
+    }
+
+    @Test
+    fun `v41 keeps the v4 outcomes on the recorded runs except the listed changes`() {
+        assertV41("v4.1 testset (rescore)", rescore(TestData.V4_TESTSET_RESULTS, PipelineConfig.V41))
+        assertV41("v4.1 blind (rescore)", rescore(TestData.V4_BLIND_RESULTS, PipelineConfig.V41))
+        TestData.V4_BLIND2_RESULTS?.let { assertV41("v4.1 blind2 (live replay)", replay(it, PipelineConfig.V41)) }
+    }
+
     @Test
     fun `v4 blind2 live run matches the Python case by case`() {
         val file = TestData.V4_BLIND2_RESULTS ?: return println("PARITY v4 blind2: results not available yet")

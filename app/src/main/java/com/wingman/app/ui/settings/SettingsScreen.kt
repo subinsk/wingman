@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wingman.app.R
 import com.wingman.app.ai.ImportState
 import com.wingman.app.ai.ModelCheck
+import com.wingman.app.ai.embed.EmbeddingState
 import com.wingman.app.ai.gb
 import com.wingman.app.ui.components.InfoRow
 import com.wingman.app.ui.components.PillButton
@@ -70,6 +71,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val model by viewModel.model.collectAsStateWithLifecycle()
+    val embeddingState by viewModel.embeddingState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
         onPauseOrDispose { }
@@ -114,6 +116,15 @@ fun SettingsScreen(
                         onRemove = { confirmingRemove = row.spec.id },
                     )
                 }
+                model.embedding?.let { row ->
+                    EmbeddingRow(
+                        row = row,
+                        state = embeddingState,
+                        enabled = !busy,
+                        onRemove = { confirmingRemove = row.spec.id },
+                        onReset = viewModel::resetEmbedding,
+                    )
+                }
                 ImportSection(
                     model = model,
                     onImport = { picker.launch(arrayOf("*/*")) },
@@ -122,6 +133,7 @@ fun SettingsScreen(
                     onDiscard = viewModel::discard,
                 )
             }
+            SourcesSection()
             BriefSection(viewModel)
             BackupSection()
             AppLockSection(viewModel)
@@ -132,7 +144,7 @@ fun SettingsScreen(
         }
     }
 
-    val removing = model.rows.firstOrNull { it.spec.id == confirmingRemove }
+    val removing = (model.rows + listOfNotNull(model.embedding)).firstOrNull { it.spec.id == confirmingRemove }
     if (removing != null) {
         val others = model.rows.any { it.present && it.spec != removing.spec }
         AlertDialog(
@@ -141,7 +153,11 @@ fun SettingsScreen(
             text = {
                 Text(
                     "That frees ${removing.size ?: "the space it uses"}. Your tasks stay. " +
-                        if (others) "I'll use the other model." else "I can't read sentences until you import one again.",
+                        when {
+                            removing == model.embedding -> "\"When did I last…\" goes back to matching titles."
+                            others -> "I'll use the other model."
+                            else -> "I can't read sentences until you import one again."
+                        },
                 )
             },
             confirmButton = {
@@ -154,6 +170,37 @@ fun SettingsScreen(
                 TextButton(onClick = { confirmingRemove = null }) { Text("Keep it", color = Ink) }
             },
         )
+    }
+}
+
+/** "Search by meaning" (EmbeddingGemma 2, v3): on the phone or not, its engine state, Remove, and Reset after a crash. */
+@Composable
+private fun EmbeddingRow(
+    row: ModelRowUi,
+    state: EmbeddingState,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    onReset: () -> Unit,
+) {
+    InfoRow(label = "Search by meaning", value = if (row.present) "On the phone · ${row.size}" else "Not imported")
+    Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Note(
+            if (row.present) {
+                "EmbeddingGemma 2 helps \"when did I last…\" find things by meaning. ${row.spec.fileName}, ${checkLabel(row.check)}."
+            } else {
+                "Optional: import embeddinggemma-2 (about 165 MB) and \"when did I last…\" also finds things by meaning, " +
+                    "not just by title."
+            },
+        )
+        if (state is EmbeddingState.Off) {
+            Text("Switched off after a crash: ${state.reason}", style = MaterialTheme.typography.bodySmall, color = Overdue)
+        }
+        if (row.present) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state is EmbeddingState.Off) PillButton(text = "Reset", onClick = onReset, height = 40.dp, enabled = enabled)
+                PillButton(text = "Remove", onClick = onRemove, kind = PillKind.Outline, height = 40.dp, enabled = enabled)
+            }
+        }
     }
 }
 
