@@ -4,6 +4,7 @@ import com.wingman.app.ai.AiAction
 import com.wingman.app.ai.AiParser
 import com.wingman.app.ai.BackgroundedException
 import com.wingman.app.ai.MAX_INPUT_CHARS
+import com.wingman.app.ai.ModelTimeoutException
 import com.wingman.app.ai.ParseContext
 import com.wingman.app.ai.ParseOutcome
 import com.wingman.app.ai.QueryFilter
@@ -100,9 +101,10 @@ class ChatControllerTest {
             tasks[id] = after
             return CompletedEvent(CompletionUndo(before, after, completionId = 1), "Consider it handled.")
         }
-        override suspend fun undo(undo: CompletionUndo) {
+        override suspend fun undo(undo: CompletionUndo): Boolean {
             undone += undo
             tasks[undo.before.id] = undo.before
+            return true
         }
     }
 
@@ -432,6 +434,58 @@ class ChatControllerTest {
         )
         assertEquals(listOf("The AI model isn't imported yet."), log.rows.single().errors)
         assertFalse(controller.state.value.thinking)
+    }
+
+    @Test
+    fun `a timeout offers Try again and the form, without popping the form up`() = chat {
+        parser.throwWith = ModelTimeoutException("the model took too long to answer (over 45 s)")
+        controller.send("pay rent")
+        settle()
+        val bubble = items.filterIsInstance<ChatItem.Wingman>().last()
+        assertEquals(TIMEOUT_TEXT, bubble.text)
+        assertEquals("pay rent", bubble.formTitle)
+        assertEquals(RetryRequest("pay rent", null, null), bubble.retry)
+        assertNull(withTimeoutOrNull(200) { controller.events.first() })
+        assertEquals("fallback", log.rows.single().finalAction)
+    }
+
+    @Test
+    fun `Try again sends the same message once more, without a second user bubble`() = chat {
+        parser.throwWith = ModelTimeoutException("the model took too long to answer (over 45 s)")
+        controller.send("pay rent")
+        settle()
+        val bubble = items.filterIsInstance<ChatItem.Wingman>().last()
+        parser.throwWith = null
+        parser.queue += ParseOutcome.Actions(listOf(AiAction.Query(QueryFilter.ALL)), emptyList())
+        controller.retry(bubble.id)
+        settle()
+        assertEquals(listOf("pay rent", "pay rent"), parser.inputs)
+        assertEquals(1, items.count { it is ChatItem.User })
+        // The pill is gone from the old bubble, and the answer came.
+        assertNull((items.first { it.id == bubble.id } as ChatItem.Wingman).retry)
+        assertTrue(items.last() is ChatItem.Answer)
+        assertFalse(controller.state.value.thinking)
+        // A second tap on the same (now pill-less) bubble does nothing.
+        controller.retry(bubble.id)
+        settle()
+        assertEquals(2, parser.inputs.size)
+    }
+
+    @Test
+    fun `a new message switches off older Try again pills`() = chat {
+        parser.throwWith = ModelTimeoutException("the model took too long to answer (over 45 s)")
+        controller.send("pay rent")
+        settle()
+        val stale = items.filterIsInstance<ChatItem.Wingman>().last()
+        parser.throwWith = null
+        parser.queue += ParseOutcome.Actions(listOf(AiAction.Query(QueryFilter.ALL)), emptyList())
+        controller.send("what's due")
+        settle()
+        assertNull((items.first { it.id == stale.id } as ChatItem.Wingman).retry)
+        // And the old bubble can't be retried any more.
+        controller.retry(stale.id)
+        settle()
+        assertEquals(listOf("pay rent", "what's due"), parser.inputs)
     }
 
     @Test

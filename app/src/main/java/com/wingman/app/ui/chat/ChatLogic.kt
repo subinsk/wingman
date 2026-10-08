@@ -1,6 +1,8 @@
 package com.wingman.app.ui.chat
 
 import com.wingman.app.ai.AiAction
+import com.wingman.app.ai.BACKGROUNDED_MESSAGE
+import com.wingman.app.ai.STUCK_MESSAGE
 import com.wingman.app.ai.ParseContext
 import com.wingman.app.ai.TaskChanges
 import com.wingman.app.ai.TaskRef
@@ -100,3 +102,26 @@ fun Task.withAiChanges(changes: TaskChanges, now: Instant, zone: ZoneId): Task? 
 }
 
 private const val MINUTES_PER_DAY = 24 * 60
+
+/** Why the model gave no usable answer, for picking what Chat says and offers. */
+enum class ChatFailure {
+    /** It took too long (a per-call timeout): "Try again?" with Retry. */
+    TIMEOUT,
+
+    /** Native code never returned; nothing works until the app restarts. */
+    STUCK,
+
+    /** Stopped because the app went to the background. */
+    BACKGROUND,
+
+    /** Anything else: no model, a load failure, an answer that didn't parse. */
+    OTHER,
+}
+
+/** [noOutput]: the model never answered; [errors]: what the engine and parser reported, in order. */
+fun failureKind(noOutput: Boolean, errors: List<String>): ChatFailure = when {
+    errors.any { it == BACKGROUNDED_MESSAGE } -> ChatFailure.BACKGROUND
+    errors.any { it.contains(STUCK_MESSAGE) } -> ChatFailure.STUCK
+    noOutput && errors.any { it.contains("took too long") } -> ChatFailure.TIMEOUT
+    else -> ChatFailure.OTHER
+}

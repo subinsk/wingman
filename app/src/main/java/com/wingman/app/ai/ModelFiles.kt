@@ -90,9 +90,24 @@ class ModelFiles @Inject constructor(
 
         val KNOWN: List<ModelSpec> = listOf(E2B, E4B)
 
+        /**
+         * v3: `litert-community/embeddinggemma-2-text-270m-litert-lm`, the text embedding model for semantic search and
+         * memory answers. Not a chat model: it's never in [KNOWN] or the active one; `ai/embed/EmbeddingManager` runs it.
+         */
+        val EMBEDDING = ModelSpec(
+            id = "embed",
+            label = "EmbeddingGemma 2",
+            fileName = "embeddinggemma-2-text-270m.litertlm",
+            size = 164_626_432L,
+            sha256 = "2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb",
+        )
+
+        /** Everything the importer recognises: the chat models and the embedding model. */
+        val IMPORTABLE: List<ModelSpec> = KNOWN + EMBEDDING
+
         /** The known release with exactly this size and hash, if any. */
         fun identify(size: Long, sha256: String): ModelSpec? =
-            KNOWN.firstOrNull { it.size == size && it.sha256 == sha256 }
+            IMPORTABLE.firstOrNull { it.size == size && it.sha256 == sha256 }
 
         // M0–M4 names, kept for compatibility: they describe E2B.
         val MODEL_FILE_NAME: String = E2B.fileName

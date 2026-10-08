@@ -4,9 +4,14 @@ import android.app.Application
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.wingman.app.ai.embed.EmbeddingIndexer
+import com.wingman.app.location.GeofenceManager
+import com.wingman.app.reminders.BriefSettings
 import com.wingman.app.reminders.ReminderNotifier
 import com.wingman.app.reminders.ReminderScheduler
 import com.wingman.app.reminders.ReminderSweepWorker
+import com.wingman.app.suggest.SuggestionScanWorker
+import com.wingman.app.sync.gmail.GmailSyncController
 import com.wingman.app.widget.WidgetPreviews
 import com.wingman.app.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
@@ -24,6 +29,11 @@ class WingmanApp : Application(), Configuration.Provider {
     @Inject lateinit var notifier: ReminderNotifier
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var widgetUpdater: WidgetUpdater
+    @Inject lateinit var briefSettings: BriefSettings
+    @Inject lateinit var geofences: GeofenceManager
+    @Inject lateinit var embeddingIndexer: EmbeddingIndexer
+    // Lazy: built off the main thread below (it talks to WorkManager).
+    @Inject lateinit var gmailSync: dagger.Lazy<GmailSyncController>
 
     // A failure in start-up work is logged, never rethrown: an uncaught exception here would crash the app
     // on every start.
@@ -43,10 +53,22 @@ class WingmanApp : Application(), Configuration.Provider {
         // full re-arm needed here; otherwise per-task reschedules, system broadcasts and the sweep keep up, and
         // an alarm or a notification button waking the process doesn't re-arm everything.
         appScope.launch { if (scheduler.alarmsMayBeMissing()) scheduler.rescheduleAll() }
+        // One alarm, cheap to re-arm: covers a force-stop or reboot that wiped it (with a same-morning catch-up).
+        appScope.launch { briefSettings.reschedule() }
         // Off the main thread: the first WorkManager call opens its database, which would delay the first frame.
         appScope.launch { ReminderSweepWorker.schedule(this@WingmanApp) }
         // Labels may have gone stale while the process was dead (a missed midnight run, a reboot).
         widgetUpdater.requestRefresh()
         appScope.launch { WidgetPreviews.publishIfNeeded(this@WingmanApp) }
+        // v3. Play services may have dropped every geofence (force-stop, reboot) without telling us: re-add from Room.
+        appScope.launch { geofences.reRegisterAll() }
+        // v3 "Wingman noticed": the daily SMS/calendar scan, plus one now when either permission is granted.
+        appScope.launch { SuggestionScanWorker.schedule(this@WingmanApp) }
+        // v4 Gmail sync: the daily run exists only while signed in, switched on and consent is current.
+        appScope.launch { gmailSync.get().reconcileSchedule() }
+        // v3 semantic search: index on coming to the foreground (registering the observer is the only main-thread
+        // part) and daily while charging.
+        embeddingIndexer.observeForeground()
+        appScope.launch { embeddingIndexer.scheduleDaily() }
     }
 }

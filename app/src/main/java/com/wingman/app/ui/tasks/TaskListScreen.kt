@@ -57,7 +57,7 @@ import com.wingman.app.ui.components.SkeletonRow
 import com.wingman.app.ui.components.WingmanAvatar
 import com.wingman.app.ui.components.WingmanSnackbarHost
 import com.wingman.app.ui.components.WingmanTopBar
-import com.wingman.app.ui.components.rememberCompleting
+import com.wingman.app.ui.components.completeHoldMs
 import com.wingman.app.ui.home.LARGE_FONT
 import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.motion.PRESS_SCALE
@@ -81,7 +81,8 @@ fun TaskListScreen(
     viewModel: TaskListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    CompletionSnackbarEffect(viewModel.completed, viewModel::undo)
+    val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val holdMs = completeHoldMs()
     val listState = rememberLazyListState()
     val entrance = rememberEntranceState()
     if (state != null) entrance.start()
@@ -146,8 +147,9 @@ fun TaskListScreen(
                     topPadding = innerPadding.calculateTopPadding(),
                     bottomPadding = innerPadding.calculateBottomPadding(),
                     entrance = entrance,
+                    pending = pending,
                     onOpenTask = onOpenTask,
-                    onComplete = viewModel::complete,
+                    onComplete = { row -> viewModel.complete(row, holdMs) },
                 )
             }
         }
@@ -163,6 +165,7 @@ private fun TaskList(
     topPadding: androidx.compose.ui.unit.Dp,
     bottomPadding: androidx.compose.ui.unit.Dp,
     entrance: com.wingman.app.ui.motion.EntranceState,
+    pending: Map<Long, Long>,
     onOpenTask: (Long) -> Unit,
     onComplete: (TaskRowUi) -> Unit,
 ) {
@@ -179,6 +182,7 @@ private fun TaskList(
         itemsIndexed(state.open, key = { _, row -> row.id }) { index, row ->
             TaskRow(
                 row = row,
+                completing = pending[row.id] == row.updatedAt,
                 onClick = { onOpenTask(row.id) },
                 onComplete = { onComplete(row) },
                 modifier = Modifier
@@ -229,10 +233,15 @@ private fun LazyListState.isScrollingUp(): Boolean {
 }
 
 @Composable
-private fun TaskRow(row: TaskRowUi, onClick: () -> Unit, onComplete: () -> Unit, modifier: Modifier = Modifier) {
-    val completing = rememberCompleting(row.id, row.updatedAt, onComplete)
+private fun TaskRow(
+    row: TaskRowUi,
+    completing: Boolean,
+    onClick: () -> Unit,
+    onComplete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val titleColor by animateColorAsState(
-        if (completing.value) Muted else Ink,
+        if (completing) Muted else Ink,
         Motion.standard(Motion.SHORT),
         label = "title",
     )
@@ -240,16 +249,16 @@ private fun TaskRow(row: TaskRowUi, onClick: () -> Unit, onComplete: () -> Unit,
     RowCard(onClick = onClick, onClickLabel = "Open ${row.title}", modifier = modifier) {
         CompleteCircle(
             title = row.title,
-            onComplete = { completing.value = true },
+            onComplete = onComplete,
             overdue = row.label.isOverdue,
-            checked = completing.value,
+            checked = completing,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = row.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = titleColor,
-                textDecoration = if (completing.value) TextDecoration.LineThrough else null,
+                textDecoration = if (completing) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -273,18 +282,21 @@ private fun DueText(row: TaskRowUi) {
 
 @Composable
 private fun DoneRow(row: DoneRowUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val large = LocalDensity.current.fontScale >= LARGE_FONT
     RowCard(onClick = onClick, onClickLabel = "Open ${row.title}", modifier = modifier) {
         DoneCircle()
-        Text(
-            text = row.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = Muted,
-            textDecoration = TextDecoration.LineThrough,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(row.label, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = row.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = Muted,
+                textDecoration = TextDecoration.LineThrough,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (large) Text(row.label, style = MaterialTheme.typography.bodyMedium, color = Muted)
+        }
+        if (!large) Text(row.label, style = MaterialTheme.typography.bodyMedium, color = Muted)
     }
 }
 

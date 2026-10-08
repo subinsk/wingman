@@ -1,0 +1,37 @@
+{
+  "id": "18f3a1b2c3d4e5f7",
+  "threadId": "18f3a1b2c3d4e5f0",
+  "labelIds": [
+    "INBOX",
+    "CATEGORY_UPDATES"
+  ],
+  "snippet": "Dear Consumer, Your electricity bill for Account ID 1234567890 has been generated.",
+  "internalDate": "1791347400000",
+  "payload": {
+    "partId": "",
+    "mimeType": "text/html",
+    "filename": "",
+    "headers": [
+      {
+        "name": "From",
+        "value": "\"BESCOM\" <noreply@bescom.co.in>"
+      },
+      {
+        "name": "Subject",
+        "value": "Electricity Bill for Account ID 1234567890"
+      },
+      {
+        "name": "Date",
+        "value": "Wed, 7 Oct 2026 10:00:00 +0530 (IST)"
+      },
+      {
+        "name": "Content-Type",
+        "value": "text/html; charset=UTF-8"
+      }
+    ],
+    "body": {
+      "size": 324,
+      "data": "PGh0bWw-PGJvZHk-PHA-RGVhciBDb25zdW1lciw8L3A-PHA-WW91ciBlbGVjdHJpY2l0eSBiaWxsIGZvciBBY2NvdW50IElEIDEyMzQ1Njc4OTAgaGFzIGJlZW4gZ2VuZXJhdGVkLjwvcD48dGFibGU-PHRyPjx0aD5CaWxsIEFtb3VudDwvdGg-PHRoPkR1ZSBEYXRlPC90aD48L3RyPjx0cj48dGQ-UnMuIDEsMjQwLjAwPC90ZD48dGQ-MjAvMTAvMjAyNjwvdGQ-PC90cj48L3RhYmxlPjxwPlBsZWFzZSBwYXkgb24gb3IgYmVmb3JlIHRoZSBkdWUgZGF0ZSB0byBhdm9pZCBkaXNjb25uZWN0aW9uLjwvcD48cD5SZWdhcmRzLDxici8-QkVTQ09NPC9wPjwvYm9keT48L2h0bWw-"
+    }
+  }
+}

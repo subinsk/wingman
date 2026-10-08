@@ -75,15 +75,27 @@ sealed interface CardStatus {
 sealed interface ChatItem {
     val id: Long
 
-    data class User(override val id: Long, val text: String) : ChatItem
+    /** The user's message. [fromVoice]: it was said, not typed (the bubble says so). */
+    data class User(override val id: Long, val text: String, val fromVoice: Boolean = false) : ChatItem
 
-    /** A Wingman bubble. [formTitle]: an "Open the form" pill that opens the manual form with that title. */
-    data class Wingman(override val id: Long, val text: String, val formTitle: String? = null) : ChatItem
+    /**
+     * A Wingman bubble. [formTitle]: an "Open the form" pill that opens the manual form with that title. [retry]: a
+     * "Try again" pill that sends the same message again (after a timeout).
+     */
+    data class Wingman(
+        override val id: Long,
+        val text: String,
+        val formTitle: String? = null,
+        val retry: RetryRequest? = null,
+    ) : ChatItem
 
     data class Answer(override val id: Long, val answer: QueryAnswer) : ChatItem
 
     data class Card(override val id: Long, val proposal: Proposal, val status: CardStatus = CardStatus.Pending) : ChatItem
 }
+
+/** What a "Try again" resends: the message, with the clarify question it answered (if any). */
+data class RetryRequest(val message: String, val question: String?, val questionFor: String?)
 
 data class ChatState(
     val items: List<ChatItem> = emptyList(),
@@ -137,7 +149,8 @@ class ChatController(
     /** Per log row, the outcome of each of its actions, joined into `finalAction`. */
     private val outcomes = mutableMapOf<Long, MutableList<String>>()
 
-    fun send(text: String) {
+    /** [fromVoice]: the transcript of a voice note; it goes through exactly the same parsing and cards. */
+    fun send(text: String, fromVoice: Boolean = false) {
         val message = text.trim()
         if (message.isEmpty() || _state.value.thinking) return
         if (message.length > MAX_INPUT_CHARS) {
@@ -147,12 +160,39 @@ class ChatController(
         }
         val question = _state.value.pendingQuestion
         val questionFor = _state.value.questionFor
+        // A new message makes any older "Try again" stale (it would resend with an old clarify question).
         _state.update {
-            it.copy(items = it.items + ChatItem.User(newId(), message), thinking = true, pendingQuestion = null, questionFor = null)
+            it.copy(
+                items = it.items.withoutRetries() + ChatItem.User(newId(), message, fromVoice),
+                thinking = true,
+                pendingQuestion = null,
+                questionFor = null,
+            )
         }
         scope.launch {
             try {
                 handle(message, question, questionFor)
+            } finally {
+                _state.update { it.copy(thinking = false) }
+            }
+        }
+    }
+
+    /**
+     * "Try again" on a timed-out message: the same message (and the question it answered) goes to the model
+     * again, without a second user bubble. The pill goes away once tapped.
+     */
+    fun retry(itemId: Long) {
+        if (_state.value.thinking) return
+        val items = _state.value.items
+        val item = items.firstOrNull { it.id == itemId } as? ChatItem.Wingman ?: return
+        val request = item.retry ?: return
+        // Only the latest failure can be retried: anything said after it makes it stale.
+        if (items.indexOf(item) < items.indexOfLast { it is ChatItem.User }) return
+        _state.update { state -> state.copy(items = state.items.withoutRetries(), thinking = true) }
+        scope.launch {
+            try {
+                handle(request.message, request.question, request.questionFor)
             } finally {
                 _state.update { it.copy(thinking = false) }
             }
@@ -186,16 +226,16 @@ class ChatController(
             ParseOutcome.Fallback(input, e.message ?: "parser error")
         }
         when (outcome) {
-            is ParseOutcome.Fallback -> fallback(message, input, capture)
+            is ParseOutcome.Fallback -> fallback(message, input, capture, RetryRequest(message, question, questionFor))
             is ParseOutcome.Actions -> if (outcome.actions.isEmpty()) {
-                fallback(message, input, capture)
+                fallback(message, input, capture, retry = null)
             } else {
                 showActions(message, input, outcome, capture, open)
             }
         }
     }
 
-    private suspend fun fallback(message: String, input: String, capture: RawOutputCapture) {
+    private suspend fun fallback(message: String, input: String, capture: RawOutputCapture, retry: RetryRequest?) {
         if (capture.errors.any { it == BACKGROUNDED_MESSAGE }) {
             // Stopped because the app went to the background: don't pop a form up behind the user's back.
             record(input, capture, emptyList(), parsedOk = false, entries = listOf("stopped:background"))
@@ -203,6 +243,11 @@ class ChatController(
             return
         }
         record(input, capture, emptyList(), parsedOk = false, entries = listOf("fallback"))
+        if (retry != null && failureKind(capture.outputs.isEmpty(), capture.errors) == ChatFailure.TIMEOUT) {
+            // Slow, not wrong: offer the same message again (and the form), without popping the form up.
+            append(ChatItem.Wingman(newId(), TIMEOUT_TEXT, formTitle = message, retry = retry))
+            return
+        }
         // When the model never answered (it didn't load, timed out), say so plainly; the form still comes up.
         val text = if (capture.outputs.isEmpty() && capture.errors.isNotEmpty()) {
             "Something went wrong on my side: ${capture.errors.first().trimEnd('.').replaceFirstChar { it.lowercase() }}. " +
@@ -345,13 +390,16 @@ class ChatController(
     }
 
     /** Undo from the snackbar. */
-    fun undo(completed: ChatEvent.Completed) {
-        scope.launch {
-            tasks.undo(completed.event.undo)
-            val id = completed.event.undo.before.id
-            setOutcome(completed.log, "undone:complete_task#$id")
-            setStatus(completed.cardId, CardStatus.Done("Undone. It's back on your list."))
-        }
+    /**
+     * The snackbar's Undo for a confirmed completion. Suspends in the caller's scope (the app's snackbar queue), so
+     * it finishes even if Chat closes meanwhile. False if the task changed since and was left alone.
+     */
+    suspend fun undo(completed: ChatEvent.Completed): Boolean {
+        val restored = tasks.undo(completed.event.undo)
+        val id = completed.event.undo.before.id
+        setOutcome(completed.log, if (restored) "undone:complete_task#$id" else "undo-refused:complete_task#$id")
+        if (restored) setStatus(completed.cardId, CardStatus.Done("Undone. It's back on your list."))
+        return restored
     }
 
     private suspend fun apply(cardId: Long, proposal: Proposal): CardStatus {
@@ -490,3 +538,7 @@ class ChatController(
         const val TAG = "Chat"
     }
 }
+
+/** Every "Try again" pill switched off. */
+private fun List<ChatItem>.withoutRetries(): List<ChatItem> =
+    map { if (it is ChatItem.Wingman && it.retry != null) it.copy(retry = null) else it }

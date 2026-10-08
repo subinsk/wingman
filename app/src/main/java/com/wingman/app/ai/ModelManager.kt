@@ -12,12 +12,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ModelInfo
 import com.google.ai.edge.litertlm.SamplerConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -76,7 +78,18 @@ data class EngineStats(
     val lastSpeed: String? = null,
     /** Why the GPU isn't in use, when it was tried and failed. */
     val gpuNote: String? = null,
+    /** Whether the loaded engine has the audio encoder (voice input); null before a load. */
+    val audio: Boolean? = null,
 )
+
+/** One model call: text only (the parser), or a voice clip plus text (v2 voice input). */
+private sealed interface Turn {
+    val prompt: Prompt
+
+    data class Text(override val prompt: Prompt) : Turn
+
+    class Audio(override val prompt: Prompt, val wav: ByteArray) : Turn
+}
 
 /**
  * Owns the one LiteRT-LM [Engine] for the active model. Everything native runs on one dedicated thread, so loads,
@@ -91,6 +104,8 @@ data class EngineStats(
  *   [generate] refuses.
  * - One fresh conversation per call (system prompt from the [Prompt]), greedy sampling, thinking off, at most
  *   [MAX_OUTPUT_TOKENS] out. The next conversation is created ahead of time with the system prompt prefilled.
+ * - Voice ([generateAudio]): the engine is created with `audioBackend = Backend.CPU()` when the model file has an
+ *   audio encoder (`ModelInfo`; E2B and E4B do). Same thread, lock, timeouts, cancel and background rules as text.
  * - Cancelling the caller calls `cancelProcess()` ([GuardedCall], so it can't race the conversation's close); a
  *   reply over the backend's timeout is cancelled the same way. If native code still doesn't return, the engine is
  *   abandoned ([EngineState.Stuck]) instead of blocking every later call.
@@ -138,6 +153,10 @@ class ModelManager @Inject constructor(
     private var firstReplyPending = false
     private var gpuFailedThisRun = false
 
+    /** Whether the loaded engine was created with an audio backend (the model has an audio encoder). */
+    @Volatile
+    private var audioReady = false
+
     private val _state = MutableStateFlow<EngineState>(EngineState.NotLoaded)
     val state: StateFlow<EngineState> = _state.asStateFlow()
 
@@ -179,22 +198,36 @@ class ModelManager @Inject constructor(
     suspend fun load(): AiBackend = withContext(Dispatchers.IO) { lock.withLock { ensureLoaded() } }
 
     /** One model call in a fresh conversation. Throws [AiUnavailableException] when it can't run. */
-    suspend fun generate(prompt: Prompt): String = withContext(Dispatchers.IO) {
+    suspend fun generate(prompt: Prompt): String = reply(Turn.Text(prompt))
+
+    /**
+     * One model call with a voice clip: [wav] (a complete 16 kHz mono WAV, at most 30 s) then [prompt]'s user text,
+     * in a fresh conversation with [prompt]'s system turn. Throws [AudioUnsupportedException] when the model has
+     * no audio encoder, otherwise like [generate].
+     */
+    suspend fun generateAudio(prompt: Prompt, wav: ByteArray): String = reply(Turn.Audio(prompt, wav))
+
+    private suspend fun reply(turn: Turn): String = withContext(Dispatchers.IO) {
         lock.withLock {
             val used = ensureLoaded()
+            if (turn is Turn.Audio && !audioReady) throw AudioUnsupportedException()
             try {
-                replyOn(used, prompt)
+                replyOn(used, turn)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (used != AiBackend.GPU || !isGpuBackendFailure(e) || stuck) throw e
+                // A native error on a clip may be about the audio itself, so only a timeout moves voice to the CPU.
+                val gpuFailed = if (turn is Turn.Audio) e is ModelTimeoutException else isGpuBackendFailure(e)
+                if (used != AiBackend.GPU || !gpuFailed || stuck) throw e
                 // GPU failures (or a GPU too slow to answer) can show up at inference time, not only at init: retry
                 // this call on the CPU, and stay there for the rest of the run.
                 Log.w(TAG, "GPU reply failed; switching to CPU", e)
                 gpuFailedThisRun = true
                 _stats.update { it.copy(gpuNote = "GPU failed on a reply: ${e.message ?: e.javaClass.simpleName}") }
                 closeEngine()
-                replyOn(ensureLoaded(), prompt)
+                val retry = ensureLoaded()
+                if (turn is Turn.Audio && !audioReady) throw AudioUnsupportedException()
+                replyOn(retry, turn)
             }
         }
     }
@@ -317,13 +350,18 @@ class ModelManager @Inject constructor(
         val started = SystemClock.elapsedRealtime()
         withContext(llmDispatcher) {
             val gpu = target == AiBackend.GPU
+            val path = files.fileFor(spec).absolutePath
+            val audio = hasAudioEncoder(path)
             if (gpu) settings.setGpuTrialPid(spec, Process.myPid())
             try {
                 val cache = files.cacheFor(spec).apply { mkdirs() }
                 val created = Engine(
                     EngineConfig(
-                        modelPath = files.fileFor(spec).absolutePath,
+                        modelPath = path,
                         backend = if (gpu) Backend.GPU() else Backend.CPU(),
+                        // Voice: the audio encoder must run on the CPU. It's loaded on demand, so a text-only
+                        // session doesn't pay for it.
+                        audioBackend = if (audio) Backend.CPU() else null,
                         maxNumTokens = MAX_NUM_TOKENS,
                         cacheDir = cache.absolutePath,
                     ),
@@ -331,6 +369,8 @@ class ModelManager @Inject constructor(
                 // A failed initialize() leaves an engine that throws on close(); just drop it.
                 created.initialize()
                 engine = created
+                audioReady = audio
+                _stats.update { it.copy(audio = audio) }
             } finally {
                 if (gpu) settings.setGpuTrialPid(spec, 0)
             }
@@ -342,9 +382,19 @@ class ModelManager @Inject constructor(
         return target
     }
 
+    /**
+     * On the llm thread: whether the model file has an audio encoder. A known release (E2B, E4B) that `ModelInfo`
+     * can't read is assumed to have one, as both do.
+     */
+    private fun hasAudioEncoder(path: String): Boolean =
+        runCatching { ModelInfo.from(path).use { it.inputModalities().audio } }
+            .onFailure { Log.w(TAG, "Couldn't read the model's input modalities; assuming it has audio", it) }
+            .getOrDefault(true)
+
     /** Closes the engine on the llm thread, waiting at most [CLOSE_TIMEOUT_MS]; a thread that's stuck is abandoned. */
     private suspend fun closeEngine() {
         backend = null
+        audioReady = false
         if (stuck) return
         val done = CompletableDeferred<Unit>()
         executor.execute {
@@ -369,12 +419,12 @@ class ModelManager @Inject constructor(
         _state.value = EngineState.Stuck
     }
 
-    private suspend fun replyOn(used: AiBackend, prompt: Prompt): String {
+    private suspend fun replyOn(used: AiBackend, turn: Turn): String {
         if (!inForeground()) throw BackgroundedException()
         val timeout = if (used == AiBackend.GPU) GPU_TIMEOUT_MS else CPU_TIMEOUT_MS
         val started = SystemClock.elapsedRealtime()
         val nativeDone = CompletableDeferred<Unit>()
-        val reply = withTimeoutOrNull(timeout) { runConversation(prompt, nativeDone) }
+        val reply = withTimeoutOrNull(timeout) { runConversation(turn, nativeDone) }
         if (reply == null) {
             // cancelProcess() was called; native code should come back promptly. If it doesn't, give up on it.
             val back = withContext(NonCancellable) { withTimeoutOrNull(STUCK_GRACE_MS) { nativeDone.await() } }
@@ -394,7 +444,8 @@ class ModelManager @Inject constructor(
         }
         firstReplyPending = false
         refreshMemory()
-        prewarm(prompt.system)
+        // After a clip, the transcript goes to the parser next: get its conversation ready.
+        prewarm(if (turn is Turn.Audio) systemPromptGuess() else turn.prompt.system)
         return reply
     }
 
@@ -403,14 +454,14 @@ class ModelManager @Inject constructor(
      * background) calls `cancelProcess()` on the live conversation so native generation stops too. [nativeDone]
      * completes when the llm thread is free again.
      */
-    private suspend fun runConversation(prompt: Prompt, nativeDone: CompletableDeferred<Unit>): String =
+    private suspend fun runConversation(turn: Turn, nativeDone: CompletableDeferred<Unit>): String =
         suspendCancellableCoroutine { cont ->
             val call = GuardedCall<Conversation>(cancelNative = { it.cancelProcess() }, closeNative = { it.close() })
             val task = executor.submit {
                 try {
                     if (call.cancelled) throw CancellationException("cancelled before it started")
                     liveCall = call
-                    cont.resume(guardGpu { converse(prompt, call) })
+                    cont.resume(guardGpu { converse(turn, call) })
                 } catch (e: Throwable) {
                     cont.resumeWithException(if (call.backgrounded) BackgroundedException() else e)
                 } finally {
@@ -426,12 +477,24 @@ class ModelManager @Inject constructor(
         }
 
     /** On the llm thread: one fresh (or prewarmed) conversation, one reply. [call] closes it. */
-    private fun converse(prompt: Prompt, call: GuardedCall<Conversation>): String {
+    private fun converse(turn: Turn, call: GuardedCall<Conversation>): String {
         val current = engine ?: throw AiUnavailableException("The AI model isn't loaded.")
-        val conversation = takeWarm(prompt.system) ?: current.createConversation(conversationConfig(prompt.system))
+        val system = turn.prompt.system
+        val conversation = when (turn) {
+            is Turn.Text -> takeWarm(system) ?: current.createConversation(conversationConfig(system))
+            is Turn.Audio -> {
+                // One conversation at a time: the prewarmed parser one goes, and is made again after the clip.
+                dropWarm()
+                current.createConversation(conversationConfig(system))
+            }
+        }
         // Cancelled meanwhile (timeout, background): don't start generating at all.
         if (!call.attach(conversation)) throw if (call.backgrounded) BackgroundedException() else CancellationException()
-        val reply = conversation.sendMessage(prompt.user).toString()
+        val reply = when (turn) {
+            is Turn.Text -> conversation.sendMessage(turn.prompt.user)
+            // The clip first, then the instruction (the order the LiteRT-LM samples use).
+            is Turn.Audio -> conversation.sendMessage(Contents.of(Content.AudioBytes(turn.wav), Content.Text(turn.prompt.user)))
+        }.toString()
         if (call.backgrounded) throw BackgroundedException()
         gpuUnproven = null
         recordSpeed(conversation)
@@ -464,6 +527,13 @@ class ModelManager @Inject constructor(
         } finally {
             if (trial != null) settings.setGpuTrialPid(trial, 0)
         }
+    }
+
+    /** On the llm thread: closes the prewarmed conversation, if there is one. */
+    private fun dropWarm() {
+        warm?.let { runCatching { it.close() } }
+        warm = null
+        warmSystem = null
     }
 
     /** On the llm thread: the prewarmed conversation if it was made for [system]. */

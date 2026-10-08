@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -58,7 +59,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -75,7 +78,9 @@ import com.wingman.app.ui.components.AskBarLauncher
 import com.wingman.app.ui.components.CompleteCircle
 import com.wingman.app.ui.components.EmptyState
 import com.wingman.app.ui.components.LocalAppMessages
-import com.wingman.app.ui.components.MessagesEffect
+import com.wingman.app.ui.components.ModelStatus
+import com.wingman.app.ui.components.STUCK_TEXT
+import com.wingman.app.ui.components.WAKING_TEXT
 import com.wingman.app.ui.components.NO_MODEL_PLACEHOLDER
 import com.wingman.app.ui.components.PillButton
 import com.wingman.app.ui.components.PillKind
@@ -84,13 +89,12 @@ import com.wingman.app.ui.components.SkeletonColumn
 import com.wingman.app.ui.components.SkeletonRowsCard
 import com.wingman.app.ui.components.WingmanAvatar
 import com.wingman.app.ui.components.WingmanSnackbarHost
-import com.wingman.app.ui.components.rememberCompleting
+import com.wingman.app.ui.components.completeHoldMs
 import com.wingman.app.ui.motion.LocalReduceMotion
 import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.motion.rememberEntranceState
 import com.wingman.app.ui.motion.rememberHaptics
 import com.wingman.app.ui.motion.staggeredEntrance
-import com.wingman.app.ui.tasks.CompletionSnackbarEffect
 import com.wingman.app.ui.tasks.TaskRowUi
 import com.wingman.app.ui.theme.Accent
 import com.wingman.app.ui.theme.CardSurface
@@ -111,15 +115,18 @@ fun HomeScreen(
     onAsk: (String) -> Unit,
     onAskQuery: (String, QueryFilter) -> Unit,
     onOpenSettings: () -> Unit,
+    /** The mic: Chat, listening straight away. */
+    onVoice: () -> Unit,
     onSeeAll: () -> Unit,
     onAddTask: () -> Unit,
     onAddBill: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val modelStatus by viewModel.modelStatus.collectAsStateWithLifecycle()
     var draft by rememberSaveable { mutableStateOf("") }
-    CompletionSnackbarEffect(viewModel.completed, viewModel::undo)
-    MessagesEffect(viewModel.messages)
+    val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val holdMs = completeHoldMs()
     val context = LocalContext.current
     val permissions = viewModel.permissions
     val notificationPrompt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -166,6 +173,7 @@ fun HomeScreen(
                         draft = ""
                     },
                     placeholder = ASK_PLACEHOLDER,
+                    onMic = onVoice,
                 )
             } else {
                 AskBarLauncher(onClick = onOpenChat, placeholder = NO_MODEL_PLACEHOLDER)
@@ -208,12 +216,17 @@ fun HomeScreen(
                         )
                     }
                 }
+                if (modelStatus != ModelStatus.QUIET) {
+                    item(key = "model-status") {
+                        ModelStatusCard(modelStatus, Modifier.animateItem().padding(bottom = 16.dp))
+                    }
+                }
                 item(key = "briefing") {
                     BriefingCard(
                         lines = state.briefing,
                         status = state.status,
                         remindLabel = state.remindLabel,
-                        onComplete = viewModel::complete,
+                        onComplete = { id, updatedAt -> viewModel.complete(id, updatedAt) },
                         onRemind = viewModel::remindTonight,
                         modifier = Modifier
                             .animateItem()
@@ -234,7 +247,13 @@ fun HomeScreen(
                         )
                     }
                 } else {
-                    upNextSection(state.upNext, onSeeAll, viewModel::complete, entranceIndex = 2) { index ->
+                    upNextSection(
+                        tasks = state.upNext,
+                        pending = pending,
+                        onSeeAll = onSeeAll,
+                        onComplete = { id, updatedAt -> viewModel.complete(id, updatedAt, holdMs) },
+                        entranceIndex = 2,
+                    ) { index ->
                         Modifier.staggeredEntrance(entrance, index)
                     }
                 }
@@ -474,6 +493,7 @@ private fun String.leadingNumber(): Int? = takeWhile(Char::isDigit).toIntOrNull(
  */
 private fun androidx.compose.foundation.lazy.LazyListScope.upNextSection(
     tasks: List<TaskRowUi>,
+    pending: Map<Long, Long>,
     onSeeAll: () -> Unit,
     onComplete: (Long, Long) -> Unit,
     entranceIndex: Int,
@@ -516,7 +536,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.upNextSection(
     items(tasks, key = { "up-${it.id}" }) { task ->
         CardSegment(Modifier.animateItem(placementSpec = Motion.itemPlacement).then(entrance(entranceIndex))) {
             if (task.id != tasks.first().id) HorizontalDivider(thickness = 1.dp, color = Hairline)
-            UpNextRow(task, onComplete = { onComplete(task.id, task.updatedAt) })
+            UpNextRow(
+                task = task,
+                completing = pending[task.id] == task.updatedAt,
+                onComplete = { onComplete(task.id, task.updatedAt) },
+            )
         }
     }
     item(key = "upnext-bottom") {
@@ -550,10 +574,9 @@ private fun LazyItemScope.CardSegment(
 }
 
 @Composable
-private fun UpNextRow(task: TaskRowUi, onComplete: () -> Unit) {
-    val completing = rememberCompleting(task.id, task.updatedAt, onComplete)
+private fun UpNextRow(task: TaskRowUi, completing: Boolean, onComplete: () -> Unit) {
     val titleColor by animateColorAsState(
-        if (completing.value) Muted else Ink,
+        if (completing) Muted else Ink,
         Motion.standard(Motion.SHORT),
         label = "title",
     )
@@ -565,16 +588,16 @@ private fun UpNextRow(task: TaskRowUi, onComplete: () -> Unit) {
     ) {
         CompleteCircle(
             title = task.title,
-            onComplete = { completing.value = true },
+            onComplete = onComplete,
             overdue = task.label.isOverdue,
-            checked = completing.value,
+            checked = completing,
         )
         val title = @Composable { modifier: Modifier ->
             Text(
                 text = task.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = titleColor,
-                textDecoration = if (completing.value) TextDecoration.LineThrough else null,
+                textDecoration = if (completing) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = modifier,
@@ -602,6 +625,37 @@ private fun UpNextRow(task: TaskRowUi, onComplete: () -> Unit) {
 
 /** Font scale from which rows stack the date under the title. */
 internal const val LARGE_FONT = 1.5f
+
+/** "Waking up Wingman…" with an indeterminate bar while the model loads; the stuck notice if it's lost. */
+@Composable
+private fun ModelStatusCard(status: ModelStatus, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(SoftViolet)
+            .padding(16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WingmanAvatar(size = 32.dp)
+            Text(
+                text = if (status == ModelStatus.WAKING) WAKING_TEXT else STUCK_TEXT,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (status == ModelStatus.WAKING) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                color = Accent,
+                trackColor = CardSurface,
+            )
+        }
+    }
+}
 
 /** A small soft-violet card with one action, for things that stop reminders from working. */
 @Composable

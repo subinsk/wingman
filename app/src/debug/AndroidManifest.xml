@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: hooks for checking v2 features from adb without UI. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Exported for `adb shell am broadcast`, but guarded by DUMP: the shell holds it, other apps can't. -->
+        <receiver
+            android:name="com.wingman.app.debugtools.DebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.wingman.app.debug.BRIEF_NOW" />
+                <action android:name="com.wingman.app.debug.BRIEF_ALARM" />
+                <action android:name="com.wingman.app.debug.BRIEF_SET" />
+                <action android:name="com.wingman.app.debug.BRIEF_STATUS" />
+            </intent-filter>
+        </receiver>
+
+        <!-- v3 backend checks from adb (V3DebugReceiver's KDoc lists the commands). Same DUMP guard. -->
+        <receiver
+            android:name="com.wingman.app.debugtools.V3DebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.wingman.app.debug.V3" />
+            </intent-filter>
+        </receiver>
+
+        <!-- v4 Gmail sync checks from adb (GmailDebugReceiver's KDoc lists the commands). Same DUMP guard. -->
+        <receiver
+            android:name="com.wingman.app.debugtools.GmailDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.wingman.app.debug.GMAIL" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

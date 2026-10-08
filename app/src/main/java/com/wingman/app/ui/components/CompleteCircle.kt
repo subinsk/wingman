@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,17 +36,13 @@ import com.wingman.app.ui.motion.pressScale
 import com.wingman.app.ui.motion.rememberHaptics
 import com.wingman.app.ui.motion.rememberPressSource
 import com.wingman.app.ui.theme.LocalWingmanColors
-import kotlinx.coroutines.delay
 
 /** 48dp: the minimum touch target (it was 44dp in M1). */
 private val TouchTarget = 48.dp
 private val Ring = 22.dp
 
-/** How long the fill and the check take before the task is actually completed (so they can be seen). */
+/** How long the fill and the check take before the task is actually completed (see TaskCompleter.completeFromTap). */
 const val COMPLETE_HOLD_MS = 450L
-
-/** If completing was refused (the row didn't change), the ring empties again after this. */
-private const val REFUSED_RESET_MS = 2_500L
 
 /**
  * The tap-to-complete ring from Home.html: a 22dp ring in a 48dp touch target. Red for overdue rows. When
@@ -151,27 +143,9 @@ private fun DrawScope.drawCheck(path: Path, measure: PathMeasure, segment: Path,
     if (progress < 0.02f) drawCircle(color, radius = 1.dp.toPx(), center = Offset(w * 0.28f, w * 0.52f))
 }
 
-/**
- * A row's "being completed" state, keyed on the row's task and its `updatedAt`: [MutableState.value] goes true
- * on tap, the ring animates, and after [COMPLETE_HOLD_MS] [onComplete] runs. When the task changes (a recurring
- * task moves to its next date) the key changes and the ring is empty again; if nothing changed (the completion
- * was refused) it empties after a moment.
- */
+/** The hold before the completion runs, following the system's animation setting (none with "Remove animations"). */
 @Composable
-fun rememberCompleting(taskId: Long, updatedAt: Long, onComplete: () -> Unit): MutableState<Boolean> {
-    val completing = remember(taskId, updatedAt) { mutableStateOf(false) }
-    val current by rememberUpdatedState(onComplete)
-    val reduce = LocalReduceMotion.current
-    if (completing.value) {
-        LaunchedEffect(Unit) {
-            delay(MotionRules.scaledDelay(COMPLETE_HOLD_MS, reduce))
-            current()
-            delay(REFUSED_RESET_MS)
-            completing.value = false
-        }
-    }
-    return completing
-}
+fun completeHoldMs(): Long = MotionRules.scaledDelay(COMPLETE_HOLD_MS, LocalReduceMotion.current)
 
 /** Shifts the element [amount] towards the start and takes that much less room, like a negative margin. */
 private fun Modifier.outdentStart(amount: Dp) = layout { measurable, constraints ->

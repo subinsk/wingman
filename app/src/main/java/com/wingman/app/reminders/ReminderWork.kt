@@ -16,16 +16,18 @@ import kotlinx.coroutines.CancellationException
 import java.time.Duration
 import java.time.Instant
 
-/** The daily safety sweep: re-arms every reminder from Room in case an alarm was lost. */
+/** The daily safety sweep: re-arms every reminder from Room (and the morning brief) in case an alarm was lost. */
 @HiltWorker
 class ReminderSweepWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val scheduler: ReminderScheduler,
+    private val briefSettings: BriefSettings,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = try {
         val armed = scheduler.rescheduleAll()
+        briefSettings.reschedule()
         Log.i(TAG, "Daily sweep: $armed alarms armed")
         Result.success()
     } catch (e: CancellationException) {

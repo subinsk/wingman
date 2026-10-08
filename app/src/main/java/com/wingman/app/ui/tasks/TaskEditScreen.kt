@@ -19,12 +19,12 @@ import androidx.compose.ui.text.style.TextAlign
 import com.wingman.app.R
 import com.wingman.app.ui.components.EmptyState
 import com.wingman.app.ui.components.LocalAppMessages
-import com.wingman.app.ui.components.MessagesEffect
 import com.wingman.app.ui.components.SkeletonBlock
 import com.wingman.app.ui.components.SkeletonColumn
 import com.wingman.app.ui.components.WingmanSnackbarHost
 import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.motion.rememberHaptics
+import com.wingman.app.ui.theme.Accent
 import com.wingman.app.ui.theme.CardSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -107,7 +107,6 @@ import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
 import com.wingman.app.ui.theme.Overdue
 import com.wingman.app.ui.theme.SoftViolet
-import com.wingman.app.ui.theme.Violet
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.Instant
@@ -130,14 +129,11 @@ fun TaskEditScreen(
     val messages = LocalAppMessages.current
     val haptics = rememberHaptics()
     // Close once, on the first result (reported first, while the screen below is still the previous entry).
-    // The message ("Saved." with Undo) goes to the activity's snackbar, so it shows on the screen underneath.
+    // The ViewModel posts "Saved." (with Undo) to the app's snackbar queue, so it shows on the screen underneath.
     LaunchedEffect(viewModel) {
-        val outcome = viewModel.results.first()
-        onResult(outcome.result)
-        outcome.message?.let { m -> if (m.undo != null) messages.showUndo(m.text, m.undo) else messages.show(m.text) }
+        onResult(viewModel.results.first())
         onBack()
     }
-    MessagesEffect(viewModel.messages)
 
     var open by rememberSaveable { mutableStateOf<Section?>(null) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
@@ -281,11 +277,17 @@ fun TaskEditScreen(
                 NotesField(form.notes) { notes -> viewModel.edit { it.copy(notes = notes) } }
 
                 // A finished task being in the past is expected; don't nag about it.
-                FormMessages(errors = state.errors, warnings = if (state.doneLabel != null) emptySet() else state.warnings)
+                FormMessages(
+                    errors = state.errors,
+                    warnings = if (state.doneLabel != null) emptySet() else state.warnings,
+                    conflict = state.conflict,
+                )
 
-                Row(
+                // Wraps under very large text instead of squeezing the labels.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PillButton(
                         text = if (state.isNew) "Save task" else "Save changes",
@@ -412,7 +414,7 @@ private fun TitleField(value: String, onValueChange: (String) -> Unit, autofocus
             value = value,
             onValueChange = onValueChange,
             textStyle = MaterialTheme.typography.headlineSmall.copy(color = Ink),
-            cursorBrush = SolidColor(Violet),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             decorationBox = { inner ->
@@ -568,7 +570,7 @@ private fun NotesField(value: String, onValueChange: (String) -> Unit) {
             value = value,
             onValueChange = onValueChange,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-            cursorBrush = SolidColor(Violet),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             minLines = 2,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -583,8 +585,11 @@ private fun NotesField(value: String, onValueChange: (String) -> Unit) {
 }
 
 @Composable
-private fun FormMessages(errors: Set<DraftError>, warnings: Set<DraftWarning>) {
+private fun FormMessages(errors: Set<DraftError>, warnings: Set<DraftWarning>, conflict: Boolean) {
     val lines = buildList {
+        if (conflict) {
+            add("This changed while it was open (a reminder, maybe). I kept your edits on top of the latest version; check it and save again.")
+        }
         if (DraftError.RECURRING_NEEDS_DUE_DATE in errors) add("Repeating tasks need a first due date.")
         if (DraftError.INVALID_RECURRENCE in errors) add("That repeat rule doesn't look right. Pick it again?")
         if (DraftWarning.DUE_IN_PAST in warnings) add("That's already in the past, so it'll show as overdue.")

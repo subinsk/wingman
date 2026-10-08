@@ -26,7 +26,20 @@ data class Task(
      * (so a missed reminder is caught up once, not on every reschedule); it doesn't bump [updatedAt].
      */
     val lastRemindedAt: Long? = null,
+    /**
+     * v3 location reminder: remind when arriving at / leaving ([locationTrigger]) the circle of [radiusMeters] around
+     * [lat], [lng] ("Home", "DMart"). All null for an ordinary task; see [hasLocation].
+     */
+    val locationLabel: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val radiusMeters: Int? = null,
+    val locationTrigger: LocationTrigger? = null,
 )
+
+/** The task has a complete location reminder (place, radius and trigger). */
+val Task.hasLocation: Boolean
+    get() = lat != null && lng != null && radiusMeters != null && locationTrigger != null
 
 /** One finished occurrence of a task. [dueAtThen] is the due time it was completed against. */
 data class Completion(

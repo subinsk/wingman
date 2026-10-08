@@ -10,13 +10,19 @@ import com.wingman.app.ai.ModelFiles
 import com.wingman.app.ai.ModelImporter
 import com.wingman.app.ai.ModelSpec
 import com.wingman.app.ai.gb
+import com.wingman.app.reminders.BriefSettings
+import com.wingman.app.reminders.ReminderPermissions
+import com.wingman.app.security.AppLock
+import com.wingman.app.security.LockAvailability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import java.time.LocalTime
 import javax.inject.Inject
 
 /** One known model in Settings. [size] is "2.4 GB" when it's on the phone. */
@@ -41,6 +47,9 @@ class SettingsViewModel @Inject constructor(
     private val modelFiles: ModelFiles,
     private val importer: ModelImporter,
     private val settings: AiSettings,
+    private val brief: BriefSettings,
+    private val permissions: ReminderPermissions,
+    val appLock: AppLock,
 ) : ViewModel() {
 
     private val resumeTick = MutableStateFlow(0)
@@ -65,7 +74,28 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    fun onResume() = resumeTick.update { it + 1 }
+    fun onResume() {
+        resumeTick.update { it + 1 }
+        _notificationsOn.value = permissions.notificationsEnabled()
+        _lockAvailability.value = appLock.availability()
+    }
+
+    // Morning brief (v2).
+    val briefEnabled: StateFlow<Boolean> = brief.enabled
+    val briefTime: StateFlow<LocalTime> = brief.time
+    fun setBriefEnabled(on: Boolean) = brief.setEnabled(on)
+    fun setBriefTime(time: LocalTime) = brief.setTime(time)
+
+    private val _notificationsOn = MutableStateFlow(permissions.notificationsEnabled())
+
+    /** The brief (and reminders) need notifications; Settings says so when they're off. */
+    val notificationsOn: StateFlow<Boolean> = _notificationsOn.asStateFlow()
+    fun notificationSettingsIntent() = permissions.notificationSettingsIntent()
+
+    // App lock (v2): turning it on or off needs the user's fingerprint or PIN first (the screen does that).
+    val lockEnabled: StateFlow<Boolean> = appLock.enabled
+    private val _lockAvailability = MutableStateFlow(appLock.availability())
+    val lockAvailability: StateFlow<LockAvailability> = _lockAvailability.asStateFlow()
 
     fun import(uri: Uri) = importer.start(uri)
     fun cancelImport() = importer.cancel()

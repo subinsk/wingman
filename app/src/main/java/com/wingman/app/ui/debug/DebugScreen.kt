@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wingman.app.ai.AiBackend
 import com.wingman.app.ai.EngineState
 import com.wingman.app.ui.components.InfoRow
+import com.wingman.app.reminders.MorningBriefWorker
 import com.wingman.app.ui.components.PillButton
 import com.wingman.app.ui.components.PillKind
 import com.wingman.app.ui.components.SectionCard
@@ -76,9 +78,10 @@ fun DebugScreen(
                 InfoRow("Tasks", state.taskCount.toString())
                 InfoRow("Completions", state.completionCount.toString())
                 InfoRow("Action log", state.actionLogCount.toString())
-                Row(
+                FlowRow(
                     modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PillButton(text = "Add sample tasks", onClick = viewModel::addSampleTasks, height = 44.dp)
                     PillButton(
@@ -114,6 +117,14 @@ fun DebugScreen(
                     PillButton(
                         text = "Run daily sweep",
                         onClick = viewModel::runSweep,
+                        kind = PillKind.Outline,
+                        height = 44.dp,
+                    )
+                    // v2: the morning brief through its worker, now (ignores "already sent today").
+                    val context = LocalContext.current
+                    PillButton(
+                        text = "Post morning brief now",
+                        onClick = { MorningBriefWorker.runNow(context) },
                         kind = PillKind.Outline,
                         height = 44.dp,
                     )

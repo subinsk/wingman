@@ -4,14 +4,33 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.animation.PathInterpolator
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.wingman.app.reminders.BriefIntents
 import com.wingman.app.reminders.ReminderIntents
+import com.wingman.app.security.AppLock
+import com.wingman.app.security.AuthResult
+import com.wingman.app.share.ShareIntents
+import com.wingman.app.sync.gmail.GmailNotifier
 import com.wingman.app.ui.StartupGate
+import com.wingman.app.ui.components.AppMessages
+import com.wingman.app.ui.components.LocalAppMessages
+import com.wingman.app.ui.lock.LockScreen
 import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.navigation.LaunchRequest
 import com.wingman.app.ui.navigation.WingmanNavHost
@@ -19,12 +38,25 @@ import com.wingman.app.ui.theme.WingmanTheme
 import com.wingman.app.widget.WidgetIntents
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** A FragmentActivity (a ComponentActivity) because the app lock's BiometricPrompt needs one. */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject lateinit var startupGate: StartupGate
+    @Inject lateinit var appMessages: AppMessages
+    @Inject lateinit var appLock: AppLock
+
+    /** The unlock prompt's failure message, shown under Unlock. */
+    private val lockError = MutableStateFlow<String?>(null)
+
+    /** The prompt is showing (so a resume doesn't open a second one). */
+    private var prompting = false
+
+    /** The prompt opened by itself for this lock already (a cancel then waits for a tap on Unlock). */
+    private var autoPrompted = false
 
     /** A screen a notification or the widget asked for, until the NavHost has navigated to it. */
     private val launchRequest = MutableStateFlow<LaunchRequest?>(null)
@@ -59,10 +91,68 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // On recreation the back stack is restored, and the launching intent was already handled.
         if (savedInstanceState == null) handleIntent(intent)
+        // Home only marks the splash ready when it's the screen on top. A restored back stack (rotation, process
+        // death) or a notification/widget launch may land elsewhere, so don't make those wait for the cap.
+        if (savedInstanceState != null || launchRequest.value != null) startupGate.markReady()
+        // With the lock on, Recents shows a blank card (Android 13+); follow the switch.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                appLock.enabled.collect { appLock.applyRecentsPolicy(this@MainActivity) }
+            }
+        }
+        lifecycleScope.launch {
+            appLock.locked.collect { locked -> if (!locked) autoPrompted = false }
+        }
         setContent {
             val request by launchRequest.collectAsState()
+            val locked by appLock.locked.collectAsState()
+            val error by lockError.collectAsState()
             WingmanTheme {
-                WingmanNavHost(launchRequest = request, onLaunchHandled = { launchRequest.value = null })
+                // One snackbar queue for the app, held outside the composition so a rotation doesn't drop it.
+                CompositionLocalProvider(LocalAppMessages provides appMessages) {
+                    Box(Modifier.fillMaxSize()) {
+                        // The app stays composed under the lock (its back stack survives a relock), hidden from
+                        // TalkBack while locked. A notification or shared text waits until it's unlocked.
+                        Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics { } else Modifier)) {
+                            WingmanNavHost(
+                                launchRequest = if (locked) null else request,
+                                onLaunchHandled = { launchRequest.value = null },
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = locked,
+                            enter = fadeIn(Motion.enter()),
+                            exit = fadeOut(Motion.exit(Motion.MEDIUM)),
+                        ) {
+                            LockScreen(error = error, onUnlock = ::unlock)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The prompt opens by itself once per lock, when the activity is in front (it needs a started activity).
+        if (appLock.locked.value && !autoPrompted) {
+            autoPrompted = true
+            unlock()
+        }
+    }
+
+    private fun unlock() {
+        if (prompting) return
+        prompting = true
+        lockError.value = null
+        lifecycleScope.launch {
+            try {
+                when (val result = appLock.authenticate(this@MainActivity)) {
+                    is AuthResult.Failed -> lockError.value = result.message
+                    AuthResult.Cancelled, AuthResult.Success -> Unit
+                }
+            } finally {
+                prompting = false
             }
         }
     }
@@ -74,10 +164,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Shared text: taken from the in-process inbox once (the intent itself carries nothing; see ShareActivity).
+        ShareIntents.takeSharedMessage(intent)?.let {
+            launchRequest.value = LaunchRequest.ChatWithMessage(it.message)
+            return
+        }
         val taskId = ReminderIntents.taskToOpen(intent)
+        val fromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         when {
             taskId != null -> launchRequest.value = LaunchRequest.OpenTask(taskId)
             WidgetIntents.isQuickAdd(intent) -> launchRequest.value = LaunchRequest.QuickAdd
+            BriefIntents.isOpenHome(intent) -> launchRequest.value = LaunchRequest.OpenHome
+            intent?.action == GmailNotifier.ACTION_OPEN_GMAIL_SETTINGS && !fromHistory ->
+                launchRequest.value = LaunchRequest.OpenGmailSettings
         }
     }
 

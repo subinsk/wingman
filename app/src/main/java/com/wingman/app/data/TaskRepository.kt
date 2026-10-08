@@ -1,6 +1,7 @@
 package com.wingman.app.data
 
 import androidx.room.withTransaction
+import com.wingman.app.data.db.ActionLogEntity
 import com.wingman.app.data.db.CompletionDao
 import com.wingman.app.data.db.CompletionEntity
 import com.wingman.app.data.db.TaskDao
@@ -12,14 +13,17 @@ import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.afterCompletion
 import com.wingman.app.domain.canComplete
+import com.wingman.app.domain.editedIfUnchanged
 import com.wingman.app.domain.reminded
 import com.wingman.app.domain.reopened
 import com.wingman.app.domain.revertTo
 import com.wingman.app.domain.snoozed
 import com.wingman.app.domain.undoCompletion
 import com.wingman.app.domain.untouchedSinceAdded
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -28,6 +32,19 @@ import javax.inject.Singleton
 
 /** Everything needed to take back a completion: the task before and the completion row that was added. */
 data class CompletionUndo(val before: Task, val after: Task, val completionId: Long)
+
+/** One change as it happened in its transaction: the row just before and as saved, for an Undo. */
+data class TaskEdit(val before: Task, val after: Task)
+
+/** What saving an edit made on a screen did (see [TaskRepository.edit]). */
+sealed interface EditResult {
+    data class Saved(val change: TaskEdit) : EditResult
+
+    /** The row changed since the screen loaded it (a reminder's Done, the widget): nothing was written. */
+    data class Changed(val current: Task) : EditResult
+
+    data object Missing : EditResult
+}
 
 /**
  * The only writer to the tasks and completions tables. Every change ends in [notify], which is where the
@@ -88,6 +105,25 @@ class TaskRepository @Inject constructor(
     }
 
     /**
+     * Saves an edit made on a screen that loaded the task when its `updatedAt` was [expectedUpdatedAt]. In one
+     * transaction: if the row has changed since (Done from a notification, the widget, Chat), nothing is written
+     * and the current row comes back, so a stale copy can never overwrite its status, snooze or due time.
+     * Otherwise [edit] is applied to the current row (so status, snooze and reminder bookkeeping are the stored
+     * ones) and the row as it was just before comes back for Undo.
+     */
+    suspend fun edit(id: Long, expectedUpdatedAt: Long, edit: (Task) -> Task): EditResult {
+        val result = database.withTransaction {
+            val current = taskDao.get(id)?.toDomain() ?: return@withTransaction EditResult.Missing
+            val saved = current.editedIfUnchanged(expectedUpdatedAt, clock.millis(), edit)
+                ?: return@withTransaction EditResult.Changed(current)
+            taskDao.update(saved.toEntity())
+            EditResult.Saved(TaskEdit(current, saved))
+        }
+        if (result is EditResult.Saved) notify(TaskChange.Saved(result.change.after))
+        return result
+    }
+
+    /**
      * Undo for an edit, a snooze or a reopen: puts the task back to [before], only if it's still exactly what
      * the change saved ([after]). Returns the restored task, or null if something changed it since.
      */
@@ -145,7 +181,7 @@ class TaskRepository @Inject constructor(
      * only if the task hasn't been changed since (an edit, or a notification action in M2). Otherwise the
      * later change wins and only the completion row goes.
      */
-    suspend fun undoCompletion(undo: CompletionUndo) {
+    suspend fun undoCompletion(undo: CompletionUndo): Boolean {
         val restored = database.withTransaction {
             completionDao.delete(undo.completionId)
             val current = taskDao.get(undo.before.id)?.toDomain() ?: return@withTransaction null
@@ -153,30 +189,37 @@ class TaskRepository @Inject constructor(
         }
         // Nothing to report when the task was left alone: tasks didn't change, only history did.
         if (restored != null) notify(TaskChange.Saved(restored))
+        return restored != null
     }
 
     /** A DONE task back to ACTIVE. Returns the reopened task, or null if it's gone or not done. */
-    suspend fun reopen(id: Long): Task? {
-        val reopened = database.withTransaction {
+    suspend fun reopen(id: Long): Task? = reopenChange(id)?.after
+
+    /** [reopen], with the row as it was just before (from the same transaction) for Undo. */
+    suspend fun reopenChange(id: Long): TaskEdit? {
+        val change = database.withTransaction {
             val task = taskDao.get(id)?.toDomain() ?: return@withTransaction null
             if (task.status != TaskStatus.DONE) return@withTransaction null
-            task.reopened(clock.instant()).also { taskDao.update(it.toEntity()) }
+            TaskEdit(task, task.reopened(clock.instant()).also { taskDao.update(it.toEntity()) })
         } ?: return null
-        notify(TaskChange.Saved(reopened))
-        return reopened
+        notify(TaskChange.Saved(change.after))
+        return change
     }
 
     /**
      * Snoozes an open task until [until] (status SNOOZED); its reminders move there. Returns the saved task,
      * or null if it's gone, finished, or [until] isn't in the future.
      */
-    suspend fun snooze(id: Long, until: Instant): Task? {
-        val saved = database.withTransaction {
+    suspend fun snooze(id: Long, until: Instant): Task? = snoozeChange(id, until)?.after
+
+    /** [snooze], with the row as it was just before (from the same transaction) for Undo. */
+    suspend fun snoozeChange(id: Long, until: Instant): TaskEdit? {
+        val change = database.withTransaction {
             val task = taskDao.get(id)?.toDomain() ?: return@withTransaction null
-            task.snoozed(until, clock.instant())?.also { taskDao.update(it.toEntity()) }
+            task.snoozed(until, clock.instant())?.also { taskDao.update(it.toEntity()) }?.let { TaskEdit(task, it) }
         } ?: return null
-        notify(TaskChange.Saved(saved))
-        return saved
+        notify(TaskChange.Saved(change.after))
+        return change
     }
 
     /**
@@ -204,7 +247,54 @@ class TaskRepository @Inject constructor(
         notify(TaskChange.All)
     }
 
-    private suspend fun notify(change: TaskChange) {
+    /** Everything, read in one transaction so tasks and their history match (backup export). */
+    suspend fun snapshot(includeActionLog: Boolean): DataSnapshot = database.withTransaction {
+        DataSnapshot(
+            tasks = taskDao.getAll().map(TaskEntity::toDomain),
+            completions = completionDao.getAll().map(CompletionEntity::toDomain),
+            actionLog = if (includeActionLog) database.actionLogDao().getAll().map(ActionLogEntity::toLogEntry) else null,
+        )
+    }
+
+    /**
+     * Restores a backup ([planRestore] decides what goes in) in one transaction: either all of it lands or none
+     * of it. Then every listener hears [TaskChange.All], so all reminders are re-armed and the widget redraws.
+     */
+    suspend fun restore(backup: DataSnapshot, mode: RestoreMode): RestoreResult {
+        val logDao = database.actionLogDao()
+        val plan = database.withTransaction {
+            val plan = planRestore(
+                existingTasks = if (mode == RestoreMode.MERGE) taskDao.getAll().map(TaskEntity::toDomain) else emptyList(),
+                existingLog = if (mode == RestoreMode.MERGE) logDao.getAll().map(ActionLogEntity::toLogEntry) else emptyList(),
+                incoming = backup,
+                mode = mode,
+                now = clock.millis(),
+            )
+            if (mode == RestoreMode.REPLACE) taskDao.deleteAll() // completions go with them (cascade)
+            if (plan.replaceLog) logDao.deleteAll()
+            val newIds = HashMap<Long, Long>()
+            plan.tasks.forEach { task ->
+                newIds[task.id] = taskDao.insert(task.copy(id = if (plan.keepIds) task.id else 0).toEntity())
+            }
+            completionDao.insertAll(
+                plan.completions.map { it.copy(id = 0, taskId = newIds.getValue(it.taskId)).toEntity() },
+            )
+            logDao.insertAll(plan.actionLog.map(LogEntry::toEntity))
+            plan
+        }
+        notify(TaskChange.All)
+        return RestoreResult(
+            mode = mode,
+            tasksAdded = plan.tasks.size,
+            tasksSkipped = plan.tasksSkipped,
+            completionsAdded = plan.completions.size,
+            logEntriesAdded = plan.actionLog.size,
+        )
+    }
+
+    // Non-cancellable: once a write is committed, reminders and the widget must hear about it even if the caller
+    // is cancelled right now (the screen closed, an Undo's scope went away).
+    private suspend fun notify(change: TaskChange) = withContext(NonCancellable) {
         listeners.forEach { it.onTaskChanged(change) }
     }
 

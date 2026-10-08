@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v4 Gmail sync is the only thing in Wingman that uses the network.
+     - No cleartext (HTTP) anywhere.
+     - Every host except Google's Gmail and OAuth endpoints gets an empty set of trust anchors, so a TLS connection
+       to anything else fails its certificate check.
+     The code-level allowlist (sync/gmail/NetworkPolicy.kt) refuses other hosts before connecting; keep both lists in
+     step. Play services' own sign-in screens run in Google's process and aren't affected. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors />
+    </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">gmail.googleapis.com</domain>
+        <domain includeSubdomains="false">oauth2.googleapis.com</domain>
+        <domain includeSubdomains="false">www.googleapis.com</domain>
+        <domain includeSubdomains="false">accounts.google.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

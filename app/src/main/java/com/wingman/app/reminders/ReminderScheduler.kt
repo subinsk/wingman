@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.content.edit
 import com.wingman.app.data.TaskChange
 import com.wingman.app.data.TaskChangeListener
+import com.wingman.app.data.TaskStateReset
 import com.wingman.app.data.db.TaskDao
 import com.wingman.app.data.toDomain
 import com.wingman.app.domain.PlannedReminder
@@ -47,7 +48,7 @@ class ReminderScheduler @Inject constructor(
     private val notifier: ReminderNotifier,
     private val permissions: ReminderPermissions,
     private val clock: Clock,
-) : TaskChangeListener {
+) : TaskChangeListener, TaskStateReset {
 
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
     private val lock = Mutex()
@@ -101,6 +102,21 @@ class ReminderScheduler @Inject constructor(
      * True when the sentinel alarm is gone, which happens when the system wiped this app's alarms (force-stop,
      * reboot) and nothing has re-armed them yet. App start only does a full reschedule then.
      */
+    /**
+     * Before a backup *replaces* every task (ids are reused for different tasks): drops what's keyed by task id, so
+     * nothing of an old task sticks to a new one with the same id. Shown reminders go (their buttons would act on
+     * the new task) and so do remembered catch-up times. Old alarms are re-armed or dropped as stale by the
+     * reschedule that follows the restore.
+     */
+    override suspend fun forgetAllTaskState() {
+        lock.withLock {
+            guarded("forget task state") {
+                notifier.shownTaskIds().forEach { notifier.cancel(it) }
+                catchUps.edit(commit = true) { clear() }
+            }
+        }
+    }
+
     fun alarmsMayBeMissing(): Boolean = ReminderIntents.existingSentinel(context) == null
 
     private fun plan(task: Task): List<PlannedReminder> {

@@ -119,3 +119,14 @@ fun Task.revertTo(before: Task, after: Task, now: Instant): Task? {
  * (reminders being shown don't count; they don't touch `updatedAt`).
  */
 fun Task.untouchedSinceAdded(): Boolean = updatedAt == createdAt && status != TaskStatus.DONE
+
+/**
+ * Saving a form edit onto [this] stored row: only if the row is still the one the form loaded (its `updatedAt` is
+ * [expectedUpdatedAt]), so a completion, snooze or reminder that happened meanwhile is never overwritten by a stale
+ * copy. [edit] is applied to the stored row; id, creation time and reminder bookkeeping always stay the stored
+ * ones. Null means refused.
+ */
+fun Task.editedIfUnchanged(expectedUpdatedAt: Long, nowMillis: Long, edit: (Task) -> Task): Task? {
+    if (updatedAt != expectedUpdatedAt) return null
+    return edit(this).copy(id = id, createdAt = createdAt, lastRemindedAt = lastRemindedAt, updatedAt = nowMillis)
+}

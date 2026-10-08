@@ -53,6 +53,10 @@ interface TaskDao {
     @Query("SELECT COUNT(*) FROM tasks")
     fun observeCount(): Flow<Int>
 
+    /** Every task, any status (backup). */
+    @Query("SELECT * FROM tasks ORDER BY id")
+    suspend fun getAll(): List<TaskEntity>
+
     @Insert
     suspend fun insert(task: TaskEntity): Long
 
@@ -82,6 +86,13 @@ interface CompletionDao {
 
     @Query("SELECT COUNT(*) FROM completions")
     fun observeCount(): Flow<Int>
+
+    /** Every completion (backup). */
+    @Query("SELECT * FROM completions ORDER BY id")
+    suspend fun getAll(): List<CompletionEntity>
+
+    @Insert
+    suspend fun insertAll(completions: List<CompletionEntity>)
 }
 
 @Dao
@@ -98,6 +109,16 @@ interface ActionLogDao {
 
     @Query("SELECT COUNT(*) FROM action_log")
     fun observeCount(): Flow<Int>
+
+    /** The whole log, oldest first (backup). */
+    @Query("SELECT * FROM action_log ORDER BY createdAt, id")
+    suspend fun getAll(): List<ActionLogEntity>
+
+    @Insert
+    suspend fun insertAll(entries: List<ActionLogEntity>)
+
+    @Query("DELETE FROM action_log")
+    suspend fun deleteAll()
 
     /** Keeps the newest [keep] rows that are newer than [olderThan]; the log is for debugging, not history. */
     @Query(

@@ -5,6 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.wingman.app.domain.Category
+import com.wingman.app.domain.LocationTrigger
 import com.wingman.app.domain.TaskKind
 import com.wingman.app.domain.TaskSource
 import com.wingman.app.domain.TaskStatus
@@ -34,6 +35,13 @@ data class TaskEntity(
     val sourceText: String?,
     /** Added in version 2 (M2): when a reminder for this task was last shown. */
     val lastRemindedAt: Long? = null,
+    // Added in version 3 (v3 location reminders), all nullable: a place to be reminded at.
+    val locationLabel: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val radiusMeters: Int? = null,
+    /** ARRIVE or LEAVE. Not called `trigger`, which is an SQL keyword. */
+    val locationTrigger: LocationTrigger? = null,
 )
 
 /** One row per finished occurrence, so recurring tasks keep their history. */

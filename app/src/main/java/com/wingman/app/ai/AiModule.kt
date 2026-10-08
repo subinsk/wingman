@@ -8,6 +8,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Qualifier
@@ -48,6 +49,26 @@ class ChatAiParser @Inject constructor(
         if (settings.useFakeAi.value) fake.parse(input, context) else model.parse(input, context)
 }
 
+/**
+ * Voice's engine: the model, or in debug builds with Debug → "Use fake AI", a canned transcript after a short pause
+ * (so the voice flow can be checked on an emulator without the model or a real mic).
+ */
+class ChatAudioEngine @Inject constructor(
+    private val model: LiteRtEngine,
+    private val settings: AiSettings,
+) : AudioEngine {
+    override suspend fun generateAudio(prompt: Prompt, wav: ByteArray): String {
+        if (!settings.useFakeAi.value) return model.generateAudio(prompt, wav)
+        delay(FAKE_TRANSCRIBE_MS)
+        return FAKE_TRANSCRIPT
+    }
+
+    companion object {
+        const val FAKE_TRANSCRIPT = "Remind me to pay the electricity bill on Friday"
+        private const val FAKE_TRANSCRIBE_MS = 800L
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AiModule {
@@ -60,6 +81,10 @@ abstract class AiModule {
 
     @Binds
     abstract fun bindParser(impl: ChatAiParser): AiParser
+
+    /** Voice input (v2): the same LiteRT-LM engine, with its audio encoder. */
+    @Binds
+    abstract fun bindAudioEngine(impl: ChatAudioEngine): AudioEngine
 
     companion object {
         private const val PARSER_TIMEOUT_MS = 5 * 60_000L

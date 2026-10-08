@@ -23,7 +23,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,19 +50,23 @@ import com.wingman.app.ui.components.InfoRow
 import com.wingman.app.ui.components.PillButton
 import com.wingman.app.ui.components.PillKind
 import com.wingman.app.ui.components.SectionCard
+import com.wingman.app.ui.navigation.SettingsSection
 import com.wingman.app.ui.components.WingmanTopBar
+import com.wingman.app.ui.theme.Accent
 import com.wingman.app.ui.theme.Ground
 import com.wingman.app.ui.theme.Hairline
 import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
 import com.wingman.app.ui.theme.Overdue
 import com.wingman.app.ui.theme.SoftViolet
-import com.wingman.app.ui.theme.Violet
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDebug: () -> Unit,
+    /** A [com.wingman.app.ui.navigation.SettingsSection] to scroll to once (the Gmail notification). */
+    scrollTo: String? = null,
+    onScrolled: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val model by viewModel.model.collectAsStateWithLifecycle()
@@ -67,6 +77,16 @@ fun SettingsScreen(
     // The system file picker. A .litertlm file has no registered MIME type, so any file can be picked.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.import(uri)
+    }
+    // Opened from Gmail's "sign in again" notification: bring its section into view, once.
+    val gmailInView = remember { BringIntoViewRequester() }
+    val currentOnScrolled by rememberUpdatedState(onScrolled)
+    LaunchedEffect(scrollTo) {
+        if (scrollTo == SettingsSection.GMAIL) {
+            withFrameNanos { }
+            gmailInView.bringIntoView()
+            currentOnScrolled()
+        }
     }
     // The id of the model whose removal is being confirmed.
     var confirmingRemove by rememberSaveable { mutableStateOf<String?>(null) }
@@ -102,6 +122,10 @@ fun SettingsScreen(
                     onDiscard = viewModel::discard,
                 )
             }
+            BriefSection(viewModel)
+            BackupSection()
+            AppLockSection(viewModel)
+            GmailSection(Modifier.bringIntoViewRequester(gmailInView))
             SectionCard(title = "Developer") {
                 NavRow(label = "Debug", onClick = onOpenDebug)
             }
@@ -197,13 +221,13 @@ private fun ImportSection(
                 if (progress != null) {
                     LinearProgressIndicator(
                         progress = { progress },
-                        color = Violet,
+                        color = Accent,
                         trackColor = SoftViolet,
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                     )
                 } else {
                     LinearProgressIndicator(
-                        color = Violet,
+                        color = Accent,
                         trackColor = SoftViolet,
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                     )
@@ -214,7 +238,7 @@ private fun ImportSection(
             is ImportState.Working -> {
                 Text(import.what, style = MaterialTheme.typography.bodyMedium, color = Ink)
                 LinearProgressIndicator(
-                    color = Violet,
+                    color = Accent,
                     trackColor = SoftViolet,
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 )
@@ -236,7 +260,10 @@ private fun ImportSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Overdue,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     PillButton(text = "Use anyway", onClick = onUseAnyway, height = 44.dp)
                     PillButton(text = "Discard", onClick = onDiscard, kind = PillKind.Outline, height = 44.dp)
                 }

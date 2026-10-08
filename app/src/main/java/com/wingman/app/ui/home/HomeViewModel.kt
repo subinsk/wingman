@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wingman.app.ai.AiSettings
 import com.wingman.app.ai.ModelFiles
-import com.wingman.app.data.CompletionUndo
+import com.wingman.app.ai.ModelManager
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Priority
 import com.wingman.app.domain.Snooze
@@ -14,24 +14,26 @@ import com.wingman.app.domain.effectiveDueAt
 import com.wingman.app.domain.needsYouCount
 import com.wingman.app.domain.widgetStatus
 import com.wingman.app.reminders.ReminderPermissions
+import com.wingman.app.ui.AppScope
 import com.wingman.app.ui.StartupGate
-import com.wingman.app.ui.components.UiMessage
-import com.wingman.app.ui.tasks.CompletedEvent
+import com.wingman.app.ui.components.AppMessages
+import com.wingman.app.ui.components.ModelStatus
+import com.wingman.app.ui.components.modelStatus
 import com.wingman.app.ui.tasks.TaskCompleter
 import com.wingman.app.ui.tasks.TaskRowUi
 import com.wingman.app.ui.tasks.minuteTicker
 import com.wingman.app.ui.tasks.toRowUi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,6 +78,9 @@ class HomeViewModel @Inject constructor(
     val permissions: ReminderPermissions,
     private val clock: Clock,
     private val startup: StartupGate,
+    private val modelManager: dagger.Lazy<ModelManager>,
+    private val messages: AppMessages,
+    private val appScope: AppScope,
 ) : ViewModel() {
 
     // Bumped on every resume so the greeting, date, model status and permission cards never go stale.
@@ -89,31 +94,37 @@ class HomeViewModel @Inject constructor(
             .onEach { startup.markReady() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), placeholder())
 
-    private val _completed = Channel<CompletedEvent>(Channel.BUFFERED)
-    val completed: Flow<CompletedEvent> = _completed.receiveAsFlow()
+    /**
+     * "Waking up Wingman…" while the model loads (Debug's Load now, or a message from Chat still loading when you
+     * come back), the stuck notice when the engine is lost. The engine object is created off the main thread, and
+     * only once Home is on screen.
+     */
+    val modelStatus: StateFlow<ModelStatus> = flow { emitAll(modelManager.get().state) }
+        .map(::modelStatus)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelStatus.QUIET)
 
     fun onResume() = resumeTick.update { it + 1 }
 
-    /** [seenUpdatedAt] is the task's `updatedAt` as shown, so a double tap can't complete it twice. */
-    fun complete(taskId: Long, seenUpdatedAt: Long) {
-        viewModelScope.launch { completer.complete(taskId, seenUpdatedAt)?.let { _completed.send(it) } }
-    }
+    /** Rings tapped and still animating or completing (see [TaskCompleter.pending]). */
+    val pending: StateFlow<Map<Long, Long>> = completer.pending
 
-    /** Runs in the app-level scope (the snackbar's), not this ViewModel's. */
-    suspend fun undo(undo: CompletionUndo) = completer.undo(undo)
+    /**
+     * [seenUpdatedAt] is the task's `updatedAt` as shown, so a double tap can't complete it twice. Completed after
+     * [holdMs] (the ring's animation) in the app scope, so leaving Home can't lose the tap.
+     */
+    fun complete(taskId: Long, seenUpdatedAt: Long, holdMs: Long = 0) =
+        completer.completeFromTap(taskId, seenUpdatedAt, holdMs)
 
-    private val _messages = Channel<UiMessage>(Channel.BUFFERED)
-
-    /** One-line confirmations for the snackbar ("Okay, I'll nudge you at 8 PM.", with Undo). */
-    val messages: Flow<UiMessage> = _messages.receiveAsFlow()
-
-    /** "Remind me tonight": snoozes the task to 8 PM today, or tomorrow 9 AM once it's past 8 PM. */
+    /**
+     * "Remind me tonight": snoozes the task to 8 PM today, or tomorrow 9 AM once it's past 8 PM, with Undo. The
+     * row before and after come from the snooze's own transaction, and it runs in the app scope.
+     */
     fun remindTonight(taskId: Long) {
         val target = Snooze.tonight(clock.instant(), ZoneId.systemDefault())
-        viewModelScope.launch {
-            val before = repository.get(taskId) ?: return@launch
-            val after = repository.snooze(taskId, target.at) ?: return@launch
-            _messages.send(UiMessage(target.confirmation) { repository.revert(before, after) })
+        appScope.launch {
+            val change = repository.snoozeChange(taskId, target.at) ?: return@launch
+            messages.showUndo(target.confirmation) { repository.revert(change.before, change.after) != null }
         }
     }
 

@@ -26,6 +26,14 @@ fun interface TaskChangeListener {
     suspend fun onTaskChanged(change: TaskChange)
 }
 
+/**
+ * Side state kept per task id outside Room (shown reminders, remembered catch-up times), wiped before a backup
+ * *replaces* every task, since the restored tasks reuse ids. Bound to the reminder scheduler.
+ */
+fun interface TaskStateReset {
+    suspend fun forgetAllTaskState()
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class TaskChangeModule {

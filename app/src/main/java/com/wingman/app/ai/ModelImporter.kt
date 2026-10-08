@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
 import android.util.Log
+import com.wingman.app.ai.embed.EmbeddingManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -26,6 +27,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 sealed interface ImportState {
@@ -64,6 +66,8 @@ class ModelImporter @Inject constructor(
     private val files: ModelFiles,
     private val settings: AiSettings,
     private val manager: ModelManager,
+    /** v3: the embedding model file is released by its own engine, not the chat model's. */
+    private val embeddings: Provider<EmbeddingManager>,
 ) {
     /** Any failure that slips through ends as a plain message in Settings, never as a crash. */
     private val scope = CoroutineScope(
@@ -129,7 +133,7 @@ class ModelImporter @Inject constructor(
     /** Unloads and deletes [spec]'s file and its engine cache. Another model present becomes the active one. */
     fun remove(spec: ModelSpec) {
         exclusive(ImportState.Working("Removing ${spec.label}…")) {
-            manager.withUnloaded {
+            unloaded(spec) {
                 files.fileFor(spec).delete()
                 files.cacheFor(spec).deleteRecursively()
             }
@@ -140,7 +144,7 @@ class ModelImporter @Inject constructor(
 
     /** Settings: use [spec] (already on the phone) from now on. The engine reloads on the next message. */
     fun activate(spec: ModelSpec) {
-        if (!files.isPresent(spec)) return
+        if (!files.isPresent(spec) || spec == ModelFiles.EMBEDDING) return
         exclusive(ImportState.Working("Switching to ${spec.label}…")) {
             manager.withUnloaded { files.setActive(spec) }
             _state.value = ImportState.Idle("Using ${spec.label} now.")
@@ -234,7 +238,7 @@ class ModelImporter @Inject constructor(
     private suspend fun install(spec: ModelSpec, check: ModelCheck) {
         // The engine may map the file being replaced: release it, and keep it released (no message can reload the
         // old file) until the new file and its fresh cache are in place.
-        manager.withUnloaded {
+        unloaded(spec) {
             Files.move(
                 files.partFile.toPath(),
                 files.fileFor(spec).toPath(),
@@ -244,10 +248,15 @@ class ModelImporter @Inject constructor(
             // Compiled programs and weight caches belong to the old file.
             files.cacheFor(spec).deleteRecursively()
             settings.setModelCheck(spec, check)
-            files.setActive(spec)
+            if (spec != ModelFiles.EMBEDDING) files.setActive(spec)
         }
         _state.value = ImportState.Done(spec, check)
+        if (spec == ModelFiles.EMBEDDING) embeddings.get().onModelInstalled()
     }
+
+    /** [block] with the engine that may map [spec]'s file released and held released. */
+    private suspend fun <T> unloaded(spec: ModelSpec, block: suspend () -> T): T =
+        if (spec == ModelFiles.EMBEDDING) embeddings.get().withUnloaded(block) else manager.withUnloaded(block)
 
     private companion object {
         const val TAG = "ModelImporter"
@@ -260,6 +269,7 @@ class ModelImporter @Inject constructor(
 /** Which known model an unrecognised file is probably meant to be, from its name ("…E4B…"); E2B otherwise. */
 fun guessModel(fileName: String?): ModelSpec {
     val name = fileName.orEmpty().lowercase(Locale.ROOT)
+    if (name.contains("embedding")) return ModelFiles.EMBEDDING
     return ModelFiles.KNOWN.firstOrNull { name.contains(it.id) } ?: ModelFiles.E2B
 }
 

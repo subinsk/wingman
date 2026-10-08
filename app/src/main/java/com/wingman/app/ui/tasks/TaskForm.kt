@@ -72,6 +72,34 @@ data class TaskForm(
         leadMinutes = leadMinutes,
     )
 
+    /**
+     * A three-way merge for a save that met a newer copy of the task ([theirs], e.g. Done tapped on a reminder moved
+     * it to next month): every field the user changed since [base] (the form as loaded) keeps the user's value,
+     * everything else takes the newer one. The schedule (due date, time, repeat rule) moves as one, so a rule never
+     * lands on a date it doesn't fit; so do the lead time and whether it was picked by hand.
+     */
+    fun mergedOnto(base: TaskForm, theirs: TaskForm): TaskForm {
+        fun <T> pick(mine: T, loaded: T, newer: T): T = if (mine != loaded) mine else newer
+        val schedule = pick(
+            Triple(dueDate, dueTime, recurrence),
+            Triple(base.dueDate, base.dueTime, base.recurrence),
+            Triple(theirs.dueDate, theirs.dueTime, theirs.recurrence),
+        )
+        val lead = pick(leadMinutes to leadOverridden, base.leadMinutes to base.leadOverridden, theirs.leadMinutes to theirs.leadOverridden)
+        return TaskForm(
+            title = pick(title, base.title, theirs.title),
+            kind = pick(kind, base.kind, theirs.kind),
+            category = pick(category, base.category, theirs.category),
+            importance = pick(importance, base.importance, theirs.importance),
+            dueDate = schedule.first,
+            dueTime = schedule.second,
+            recurrence = schedule.third,
+            leadMinutes = lead.first,
+            leadOverridden = lead.second,
+            notes = pick(notes, base.notes, theirs.notes),
+        )
+    }
+
     /** A bill filed under "Other" moves to "Bills"; the lead time follows unless it was overridden. */
     fun withKind(kind: TaskKind): TaskForm {
         val category = if (kind == TaskKind.BILL && category == Category.OTHER) Category.BILLS else category

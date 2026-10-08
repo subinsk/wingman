@@ -11,7 +11,13 @@ data object HomeRoute
  * [com.wingman.app.ai.QueryFilter] wire value, answered in code with [message] as the user's bubble.
  */
 @Serializable
-data class ChatRoute(val focusInput: Boolean = false, val message: String? = null, val query: String? = null)
+data class ChatRoute(
+    val focusInput: Boolean = false,
+    val message: String? = null,
+    val query: String? = null,
+    /** Start listening on arrival (the mic on Home). */
+    val voice: Boolean = false,
+)
 
 @Serializable
 data object TaskListRoute
@@ -36,8 +42,14 @@ data class TaskEditRoute(
     }
 }
 
+/** [section]: scroll to it on arrival ([SettingsSection]), e.g. Gmail from its sign-in-again notification. */
 @Serializable
-data object SettingsRoute
+data class SettingsRoute(val section: String? = null)
+
+/** Settings sections that can be opened directly. */
+object SettingsSection {
+    const val GMAIL = "gmail"
+}
 
 @Serializable
 data object DebugRoute
@@ -49,4 +61,13 @@ sealed interface LaunchRequest {
 
     /** The widget's "+": Chat with the input bar focused. */
     data object QuickAdd : LaunchRequest
+
+    /** Text shared from another app: Chat, with it sent (every action still waits for its card). */
+    data class ChatWithMessage(val message: String) : LaunchRequest
+
+    /** The morning brief's tap: back to Home. */
+    data object OpenHome : LaunchRequest
+
+    /** Gmail's "sign in again" notification: Settings, at the Gmail section. */
+    data object OpenGmailSettings : LaunchRequest
 }

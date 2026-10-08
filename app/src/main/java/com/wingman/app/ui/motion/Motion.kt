@@ -74,3 +74,14 @@ object MotionRules {
     /** A plain delay that should follow the system's animation scale (Compose doesn't scale `delay`). */
     fun scaledDelay(ms: Long, reduced: Boolean): Long = if (reduced) 0 else ms
 }
+
+/**
+ * The typing indicator's bounce for dot [index] (0–2) at [phase] (0–1 through one cycle): 0 at rest, 1 at the top.
+ * Each dot rises and falls over 40% of the cycle, 20% after the one before; the last 20% is a rest for all three.
+ */
+fun dotBounce(phase: Float, index: Int): Float {
+    val start = index * 0.2f
+    val t = (phase - start) / 0.4f
+    if (t <= 0f || t >= 1f) return 0f
+    return kotlin.math.sin(t * Math.PI).toFloat()
+}

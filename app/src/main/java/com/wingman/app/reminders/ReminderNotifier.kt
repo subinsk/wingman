@@ -20,9 +20,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.wingman.app.R
+import com.wingman.app.domain.LocationTrigger
+import com.wingman.app.domain.MorningBrief
 import com.wingman.app.domain.ReminderChannel
 import com.wingman.app.domain.Task
 import com.wingman.app.domain.TaskStatus
+import com.wingman.app.domain.location.locationReminderCopy
 import com.wingman.app.domain.reminderCopy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -55,6 +58,12 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
                 },
                 NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Everything else that's coming up"
+                },
+                // v2: low importance, so no sound and no heads-up; it just sits in the shade.
+                NotificationChannel(CHANNEL_BRIEF, "Morning brief", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Your day at a glance, once a morning"
+                    setSound(null, null)
+                    enableVibration(false)
                 },
             ),
         )
@@ -106,6 +115,77 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
         }
         return true
     }
+
+    /**
+     * Shows (or replaces) the morning brief: one notification (tag [TAG_BRIEF]), silent, outside the reminders'
+     * group; a tap opens Home. False if notifications are blocked.
+     */
+    @SuppressLint("MissingPermission") // hasPostPermission() is checked first.
+    fun showBrief(brief: MorningBrief, now: Instant): Boolean {
+        if (!canPost() || !hasPostPermission()) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_BRIEF)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(avatar)
+            .setColor(ContextCompat.getColor(context, R.color.violet))
+            .setContentTitle(brief.title)
+            .setContentText(brief.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(brief.body))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setWhen(now.toEpochMilli())
+            .setShowWhen(true)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setContentIntent(BriefIntents.openHome(context))
+            .build()
+        manager.notify(TAG_BRIEF, BRIEF_ID, notification)
+        return true
+    }
+
+    fun cancelBrief() = manager.cancel(TAG_BRIEF, BRIEF_ID)
+
+    /**
+     * v3: a location reminder ("You're at DMart" / "Buy milk. Tick it off while you're there."), on the urgent
+     * channel (it's only useful right now), with the reminder's Done / Snooze 1h / Tomorrow 9 AM buttons. It's the
+     * task's one notification (same tag and id), so the buttons clear it as they do a time reminder. False if
+     * notifications are blocked.
+     */
+    @SuppressLint("MissingPermission") // hasPostPermission() is checked first.
+    fun showLocation(task: Task, trigger: LocationTrigger, now: Instant): Boolean {
+        if (!canPost() || !hasPostPermission()) return false
+        val copy = locationReminderCopy(task, trigger)
+        val notification = NotificationCompat.Builder(context, CHANNEL_URGENT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(avatar)
+            .setColor(ContextCompat.getColor(context, R.color.violet))
+            .setContentTitle(copy.title)
+            .setContentText(copy.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setWhen(now.toEpochMilli())
+            .setShowWhen(true)
+            .setAutoCancel(true)
+            .setContentIntent(ReminderIntents.openTask(context, task.id))
+            .addAction(0, "Done", ReminderIntents.action(context, task.id, ReminderIntents.ACTION_DONE, task.dueAt))
+            .addAction(
+                0, "Snooze 1h",
+                ReminderIntents.action(context, task.id, ReminderIntents.ACTION_SNOOZE_HOUR, task.dueAt),
+            )
+            .addAction(
+                0, "Tomorrow 9 AM",
+                ReminderIntents.action(context, task.id, ReminderIntents.ACTION_TOMORROW, task.dueAt),
+            )
+            .addExtras(Bundle().apply { putLong(EXTRA_SHOWN_DUE_AT, task.dueAt ?: ReminderIntents.NO_TIME) })
+            .build()
+        manager.notify(TAG_TASK, notificationId(task.id), notification)
+        return true
+    }
+
+    private fun hasPostPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
 
     fun cancel(taskId: Long) {
         manager.cancel(TAG_TASK, notificationId(taskId))
@@ -182,6 +262,9 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
     companion object {
         const val CHANNEL_URGENT = "urgent"
         const val CHANNEL_REMINDERS = "reminders"
+        const val CHANNEL_BRIEF = "brief"
+        private const val TAG_BRIEF = "brief"
+        private const val BRIEF_ID = 1
         private const val TAG_TASK = "task"
         private const val TAG_SUMMARY = "summary"
         private const val SUMMARY_ID = 0

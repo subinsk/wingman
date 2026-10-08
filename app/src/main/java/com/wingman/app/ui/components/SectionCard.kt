@@ -1,6 +1,7 @@
 package com.wingman.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,9 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.wingman.app.ui.theme.CardSurface
 import com.wingman.app.ui.theme.Hairline
@@ -58,22 +61,34 @@ fun SectionCard(
 /** Label on the left, value on the right, hairline on top: the confirmation-card row. */
 @Composable
 fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, divider: Boolean = true) {
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal)
+    // With very large text the value goes under the label, so neither is squeezed into broken words.
+    val stacked = LocalDensity.current.fontScale >= 1.5f
     Column(modifier.fillMaxWidth()) {
         if (divider) HorizontalDivider(thickness = 1.dp, color = Hairline)
+        if (stacked) {
+            Column(Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(vertical = 10.dp)) {
+                Text(text = label, style = labelStyle, color = Muted)
+                Text(text = value, style = MaterialTheme.typography.labelLarge, color = Ink)
+            }
+            return@Column
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
                 .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(text = label, style = labelStyle, color = Muted)
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
-                color = Muted,
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = Ink,
+                textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
             )
-            Text(text = value, style = MaterialTheme.typography.labelLarge, color = Ink)
         }
     }
 }

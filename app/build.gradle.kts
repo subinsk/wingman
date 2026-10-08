@@ -102,6 +102,17 @@ dependencies {
     // On-device Gemma 4 E2B (M4). Google Maven only; ships arm64-v8a and x86_64 natives (16 KB aligned).
     implementation(libs.litertlm.android)
 
+    // Location reminders (v3): geofencing and "use my current location". No maps, no network calls of our own.
+    implementation(libs.play.services.location)
+
+    // Gmail read-only sync (v4): AuthorizationClient for the gmail.readonly token. The REST calls are our own
+    // HttpURLConnection code (sync/gmail/), the only network code in the app.
+    implementation(libs.play.services.auth)
+
+    // App lock (v2): BiometricPrompt needs a FragmentActivity; fragment-ktx overrides biometric's old fragment.
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
+
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

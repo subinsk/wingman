@@ -50,6 +50,7 @@ const val CREATE_INTRO = "Consider it handled. Here's what I'll save, tap anythi
 const val CHANGE_INTRO = "Here's what I'll do. Just say the word."
 const val FALLBACK_TEXT = "I couldn't quite get that. Here's the form with what you said."
 const val TOO_LONG_TEXT = "That's a lot for one message. Keep it under 500 characters, one or two things at a time."
+const val TIMEOUT_TEXT = "That took too long. Try again?"
 const val BACKGROUND_STOP_TEXT = "I stopped when you left the app. Send it again when you're back, or use the form."
 
 private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)

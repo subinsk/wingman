@@ -1,5 +1,6 @@
 package com.wingman.app.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,16 +14,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.wingman.app.ui.motion.Motion
 import com.wingman.app.ui.motion.shimmer
 import com.wingman.app.ui.theme.LocalWingmanColors
+import kotlinx.coroutines.delay
 
 /** One shimmering placeholder block. Without [width] it fills the width it's given. */
 @Composable
@@ -50,12 +56,24 @@ fun SkeletonColumn(
     spacing: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Fades in after a short wait: a load that finishes within it (the usual case on a phone) never flashes a
+    // skeleton.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(SKELETON_DELAY_MS)
+        reveal.animateTo(1f, Motion.enter(Motion.MEDIUM))
+    }
     Column(
-        modifier = modifier.clearAndSetSemantics { contentDescription = "Loading" },
+        modifier = modifier
+            .graphicsLayer { alpha = reveal.value }
+            .clearAndSetSemantics { contentDescription = "Loading" },
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
 }
+
+/** How long a load may take before its skeleton shows. */
+private const val SKELETON_DELAY_MS = 120L
 
 /** A card-shaped skeleton with [rows] task rows (ring, title, date). */
 @Composable

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.wingman.app.data.EditResult
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Completion
 import com.wingman.app.domain.DraftError
@@ -14,7 +15,7 @@ import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.toNewTask
 import com.wingman.app.domain.validateDraft
 import com.wingman.app.domain.withDraft
-import com.wingman.app.ui.components.UiMessage
+import com.wingman.app.ui.components.AppMessages
 import com.wingman.app.ui.format.doneLabel
 import com.wingman.app.ui.format.historyLine
 import com.wingman.app.ui.navigation.TaskEditRoute
@@ -53,13 +54,15 @@ data class TaskEditUiState(
     val history: List<String> = emptyList(),
     /** Saving or deleting; the buttons are disabled. */
     val busy: Boolean = false,
+    /**
+     * The task changed while the form was open (Done from a reminder, the widget) and a save was refused: the
+     * form now holds the user's edits on top of the latest version, to check and save again.
+     */
+    val conflict: Boolean = false,
 )
 
 /** One-shot results that close the screen. */
 enum class TaskEditResult { SAVED, DELETED }
-
-/** A result and what to tell the user on the screen underneath ("Saved." with Undo), if anything. */
-data class TaskEditOutcome(val result: TaskEditResult, val message: UiMessage?)
 
 /**
  * Holds the form across rotation (the ViewModel outlives the configuration change) and process death (the
@@ -71,6 +74,7 @@ class TaskEditViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val repository: TaskRepository,
     private val clock: Clock,
+    private val messages: AppMessages,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TaskEditRoute>()
@@ -95,7 +99,9 @@ class TaskEditViewModel @Inject constructor(
     private val completions: Flow<List<Completion>> =
         if (isNew) flowOf(emptyList()) else repository.observeCompletions(route.taskId)
 
-    private val flags = combine(loaded, missing, showErrors, busy) { l, m, e, b -> Flags(l, m, e, b) }
+    private val conflict = MutableStateFlow(false)
+
+    private val flags = combine(loaded, missing, showErrors, busy, conflict) { l, m, e, b, c -> Flags(l, m, e, b, c) }
 
     val uiState: StateFlow<TaskEditUiState> =
         combine(form, flags, completions, original) { form, flags, completions, original ->
@@ -116,6 +122,7 @@ class TaskEditViewModel @Inject constructor(
                 },
                 history = completions.map { historyLine(it, today, zone) },
                 busy = flags.busy,
+                conflict = flags.conflict,
             )
         }.stateIn(
             viewModelScope,
@@ -123,13 +130,8 @@ class TaskEditViewModel @Inject constructor(
             TaskEditUiState(isNew = isNew, loaded = isNew, form = form.value, today = today()),
         )
 
-    private val _results = Channel<TaskEditOutcome>(Channel.BUFFERED)
-    val results: Flow<TaskEditOutcome> = _results.receiveAsFlow()
-
-    private val _messages = Channel<UiMessage>(Channel.BUFFERED)
-
-    /** Messages while the screen stays open (Reopen, with Undo). */
-    val messages: Flow<UiMessage> = _messages.receiveAsFlow()
+    private val _results = Channel<TaskEditResult>(Channel.BUFFERED)
+    val results: Flow<TaskEditResult> = _results.receiveAsFlow()
 
     init {
         if (!isNew) {
@@ -173,24 +175,43 @@ class TaskEditViewModel @Inject constructor(
             return
         }
         busy.value = true
+        conflict.value = false
         viewModelScope.launch {
-            val message: UiMessage? = if (isNew) {
+            if (isNew) {
                 val task = draft.toNewTask(validation, now)
                 // Opened from an AI card's Edit: still the AI's task, with the sentence it came from.
                 val id = repository.add(route.sourceText?.let { task.copy(source = TaskSource.AI, sourceText = it) } ?: task)
                 // The Chat card that opened the form says "Saved from the form." itself.
-                if (route.aiCard != null) null else UiMessage(ADDED) { repository.deleteIfUntouched(id) }
-            } else {
-                val base = original.value
-                val saved = base?.let { repository.updateAndGet(it.withDraft(draft, validation, now)) }
-                if (base == null || saved == null) {
+                if (route.aiCard == null) messages.showUndo(ADDED) { repository.deleteIfUntouched(id) }
+                _results.send(TaskEditResult.SAVED)
+                return@launch
+            }
+            val base = original.value
+            if (base == null) {
+                busy.value = false
+                missing.value = true
+                return@launch
+            }
+            // Applied to the row as it is now, in one transaction, and refused if it changed since it was loaded.
+            when (val result = repository.edit(base.id, base.updatedAt) { it.withDraft(draft, validation, now) }) {
+                is EditResult.Saved -> {
+                    val change = result.change
+                    messages.showUndo(SAVED) { repository.revert(change.before, change.after) != null }
+                    _results.send(TaskEditResult.SAVED)
+                }
+                is EditResult.Changed -> {
+                    // Keep what the user changed, take everything else from the latest row, and let them look first.
+                    val zone = ZoneId.systemDefault()
+                    setForm(form.value.mergedOnto(TaskForm.from(base, zone), TaskForm.from(result.current, zone)))
+                    original.value = result.current
+                    conflict.value = true
+                    busy.value = false
+                }
+                EditResult.Missing -> {
                     busy.value = false
                     missing.value = true
-                    return@launch
                 }
-                UiMessage(SAVED) { repository.revert(base, saved) }
             }
-            _results.send(TaskEditOutcome(TaskEditResult.SAVED, message))
         }
     }
 
@@ -200,26 +221,32 @@ class TaskEditViewModel @Inject constructor(
         viewModelScope.launch {
             val title = original.value?.title ?: form.value.title.trim()
             repository.delete(route.taskId)
-            _results.send(TaskEditOutcome(TaskEditResult.DELETED, UiMessage("Deleted “$title”.")))
+            messages.show("Deleted “$title”.")
+            _results.send(TaskEditResult.DELETED)
         }
     }
 
-    /** A done task back to open; the screen stays so it can be edited. */
+    /** A done task back to open; the screen stays so it can be edited. Undo uses the rows from the reopen itself. */
     fun reopen() {
         if (isNew || busy.value) return
         viewModelScope.launch {
-            val before = original.value ?: return@launch
-            val reopened = repository.reopen(route.taskId) ?: return@launch
-            original.value = reopened
-            _messages.send(
-                UiMessage("It's back on your list.") {
-                    repository.revert(before, reopened)?.let { original.value = it }
-                },
-            )
+            val change = repository.reopenChange(route.taskId) ?: return@launch
+            original.value = change.after
+            messages.showUndo("It's back on your list.") {
+                val restored = repository.revert(change.before, change.after)
+                if (restored != null) original.value = restored
+                restored != null
+            }
         }
     }
 
-    private data class Flags(val loaded: Boolean, val missing: Boolean, val showErrors: Boolean, val busy: Boolean)
+    private data class Flags(
+        val loaded: Boolean,
+        val missing: Boolean,
+        val showErrors: Boolean,
+        val busy: Boolean,
+        val conflict: Boolean,
+    )
 
     private companion object {
         const val FORM_KEY = "task_form"

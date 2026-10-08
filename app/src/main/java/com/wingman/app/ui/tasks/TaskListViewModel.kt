@@ -2,7 +2,6 @@ package com.wingman.app.ui.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.wingman.app.data.CompletionUndo
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.DueLabel
 import com.wingman.app.domain.Priority
@@ -12,15 +11,11 @@ import com.wingman.app.domain.dueLabel
 import com.wingman.app.ui.format.doneLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -75,13 +70,9 @@ class TaskListViewModel @Inject constructor(
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _completed = Channel<CompletedEvent>(Channel.BUFFERED)
-    val completed: Flow<CompletedEvent> = _completed.receiveAsFlow()
+    /** Rings tapped and still animating or completing (see [TaskCompleter.pending]). */
+    val pending: StateFlow<Map<Long, Long>> = completer.pending
 
-    fun complete(row: TaskRowUi) {
-        viewModelScope.launch { completer.complete(row.id, row.updatedAt)?.let { _completed.send(it) } }
-    }
-
-    /** Runs in the app-level scope (the snackbar's), so Undo still works after leaving the list. */
-    suspend fun undo(undo: CompletionUndo) = completer.undo(undo)
+    /** The ring tap: completed after [holdMs] in the app scope, so leaving the list can't lose it. */
+    fun complete(row: TaskRowUi, holdMs: Long) = completer.completeFromTap(row.id, row.updatedAt, holdMs)
 }

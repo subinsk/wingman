@@ -76,13 +76,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
  * app updates, and exact-alarm permission being granted. LOCKED_BOOT_COMPLETED is deliberately not handled:
  * Room lives in credential-encrypted storage, so it can't be opened before the first unlock; reminders due
  * before then fire right after unlock (as catch-ups). The widget is redrawn alongside, since its relative
- * labels depend on the clock and zone as well.
+ * labels depend on the clock and zone as well, and the morning brief's alarm is re-armed.
  */
 @AndroidEntryPoint
 class RescheduleReceiver : BroadcastReceiver() {
 
     @Inject lateinit var scheduler: ReminderScheduler
     @Inject lateinit var widgetUpdater: WidgetUpdater
+    @Inject lateinit var briefSettings: BriefSettings
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
@@ -101,6 +102,14 @@ class RescheduleReceiver : BroadcastReceiver() {
                     }
                 }
                 launch { widgetUpdater.refreshQuietly() }
+                // The morning brief's alarm is wall-clock too (and wiped by a reboot).
+                launch {
+                    try {
+                        briefSettings.reschedule()
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Re-arming the morning brief after ${intent.action} failed", e)
+                    }
+                }
             }
         }
     }

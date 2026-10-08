@@ -1,5 +1,6 @@
 package com.wingman.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -27,7 +28,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,9 +41,18 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wingman.app.R
 import com.wingman.app.ai.MAX_INPUT_CHARS
+import com.wingman.app.ui.motion.Motion
+import com.wingman.app.ui.motion.PRESS_SCALE
+import com.wingman.app.ui.motion.PRESS_SCALE_SMALL
+import com.wingman.app.ui.motion.pressScale
+import com.wingman.app.ui.motion.rememberHaptics
+import com.wingman.app.ui.motion.rememberPressSource
+import com.wingman.app.ui.theme.Accent
+import com.wingman.app.ui.theme.CardSurface
 import com.wingman.app.ui.theme.ChipBorder
 import com.wingman.app.ui.theme.Ground
 import com.wingman.app.ui.theme.Hairline
@@ -53,7 +65,7 @@ const val NO_MODEL_PLACEHOLDER = "Import model to enable AI"
 
 /**
  * The chat-style input bar pinned to the bottom of Home and Chat.
- * The mic button from the mockups is hidden until voice input lands (v2). [focusRequester] lets a screen focus
+ * [onMic] shows the mockups' mic button (voice input, v2); [micEnabled] greys it out. [focusRequester] lets a screen focus
  * the field (Chat does when opened from the widget's "+"). Without a model, Home shows [AskBarLauncher] instead.
  */
 @Composable
@@ -69,6 +81,8 @@ fun AskBar(
     sendEnabled: Boolean = true,
     /** Longer input is cut off (a pasted wall of text would overflow the model's context). */
     maxLength: Int = MAX_INPUT_CHARS,
+    onMic: (() -> Unit)? = null,
+    micEnabled: Boolean = true,
 ) {
     val canSend = enabled && sendEnabled && value.isNotBlank()
     AskBarFrame(modifier) {
@@ -78,7 +92,7 @@ fun AskBar(
             enabled = enabled,
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-            cursorBrush = SolidColor(Violet),
+            cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
             modifier = Modifier
@@ -87,13 +101,41 @@ fun AskBar(
             decorationBox = { innerTextField ->
                 FieldShell {
                     if (value.isEmpty()) {
-                        Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Muted)
+                        Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     innerTextField()
                 }
             },
         )
+        if (onMic != null) MicButton(enabled = enabled && micEnabled, onClick = onMic)
         SendButton(enabled = canSend, onClick = onSend)
+    }
+}
+
+/** The outlined mic next to Send (Home.html): opens voice input. */
+@Composable
+private fun MicButton(enabled: Boolean, onClick: () -> Unit) {
+    val source = rememberPressSource()
+    val haptics = rememberHaptics()
+    IconButton(
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
+        enabled = enabled,
+        interactionSource = source,
+        modifier = Modifier
+            .pressScale(source, PRESS_SCALE_SMALL)
+            .size(48.dp)
+            .border(1.dp, ChipBorder, CircleShape),
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = CardSurface,
+            contentColor = Accent,
+            disabledContainerColor = CardSurface,
+            disabledContentColor = ChipBorder,
+        ),
+    ) {
+        Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak to Wingman")
     }
 }
 
@@ -104,23 +146,31 @@ fun AskBarLauncher(
     modifier: Modifier = Modifier,
     placeholder: String = ASK_PLACEHOLDER,
 ) {
+    val source = rememberPressSource()
     AskBarFrame(modifier) {
         Box(
             Modifier
                 .weight(1f)
+                .pressScale(source, PRESS_SCALE)
                 .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Open chat", onClick = onClick),
+                .clickable(
+                    interactionSource = source,
+                    indication = ripple(),
+                    role = Role.Button,
+                    onClickLabel = "Open chat",
+                    onClick = onClick,
+                ),
         ) {
             FieldShell {
-                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Muted)
+                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
 @Composable
-private fun AskBarFrame(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().background(Color.White)) {
+internal fun AskBarFrame(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().background(CardSurface)) {
         HorizontalDivider(thickness = 1.dp, color = Hairline)
         Row(
             modifier = Modifier
@@ -139,7 +189,8 @@ private fun FieldShell(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            // Grows with very large text instead of clipping it.
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(Ground)
             .border(1.dp, ChipBorder, CircleShape)
@@ -152,14 +203,22 @@ private fun FieldShell(content: @Composable () -> Unit) {
 
 @Composable
 private fun SendButton(enabled: Boolean, onClick: () -> Unit) {
+    val source = rememberPressSource()
+    val haptics = rememberHaptics()
+    // The button lights up violet as soon as there's something to send.
+    val container by animateColorAsState(if (enabled) Violet else ChipBorder, Motion.standard(Motion.SHORT), label = "send")
     IconButton(
-        onClick = onClick,
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
         enabled = enabled,
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.pressScale(source, PRESS_SCALE_SMALL).size(48.dp),
+        interactionSource = source,
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = Violet,
+            containerColor = container,
             contentColor = Color.White,
-            disabledContainerColor = ChipBorder,
+            disabledContainerColor = container,
             disabledContentColor = Color.White,
         ),
     ) {

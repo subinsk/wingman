@@ -30,7 +30,8 @@ interface ChatTasks {
 
     /** Through [TaskCompleter]'s guarded path (in-flight guard + `updatedAt` check). Null if refused. */
     suspend fun complete(id: Long, seenUpdatedAt: Long): CompletedEvent?
-    suspend fun undo(undo: CompletionUndo)
+    /** False if the task changed since, so it was left alone (only the completion row went). */
+    suspend fun undo(undo: CompletionUndo): Boolean
 }
 
 class RepositoryChatTasks @Inject constructor(
@@ -44,7 +45,7 @@ class RepositoryChatTasks @Inject constructor(
     override suspend fun delete(id: Long) = repository.delete(id)
     override suspend fun snooze(id: Long, until: Instant): Task? = repository.snooze(id, until)
     override suspend fun complete(id: Long, seenUpdatedAt: Long): CompletedEvent? = completer.complete(id, seenUpdatedAt)
-    override suspend fun undo(undo: CompletionUndo) = completer.undo(undo)
+    override suspend fun undo(undo: CompletionUndo): Boolean = completer.tryUndo(undo)
 }
 
 @Module

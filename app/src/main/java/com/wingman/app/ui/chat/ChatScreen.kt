@@ -1,6 +1,23 @@
 package com.wingman.app.ui.chat
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -32,9 +49,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,36 +66,60 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wingman.app.R
 import com.wingman.app.ui.components.ASK_PLACEHOLDER
 import com.wingman.app.ui.components.AskBar
+import com.wingman.app.ui.components.LocalAppMessages
+import com.wingman.app.ui.components.ModelStatus
 import com.wingman.app.ui.components.NO_MODEL_PLACEHOLDER
+import com.wingman.app.ui.components.STUCK_TEXT
+import com.wingman.app.ui.components.VoiceBar
+import com.wingman.app.ui.components.WAKING_TEXT
 import com.wingman.app.ui.components.PillButton
 import com.wingman.app.ui.components.PillKind
 import com.wingman.app.ui.components.WingmanAvatar
 import com.wingman.app.ui.components.WingmanSnackbarHost
 import com.wingman.app.ui.components.WingmanTopBar
+import com.wingman.app.ui.motion.LocalReduceMotion
+import com.wingman.app.ui.motion.Motion
+import com.wingman.app.ui.motion.PRESS_SCALE_SMALL
+import com.wingman.app.ui.motion.dotBounce
+import com.wingman.app.ui.motion.pressScale
+import com.wingman.app.ui.motion.rememberHaptics
+import com.wingman.app.ui.motion.rememberPressSource
+import com.wingman.app.ui.theme.Accent
+import com.wingman.app.ui.theme.CardSurface
+import com.wingman.app.ui.theme.Danger
 import com.wingman.app.ui.theme.Ground
 import com.wingman.app.ui.theme.Hairline
 import com.wingman.app.ui.theme.Ink
 import com.wingman.app.ui.theme.Muted
+import com.wingman.app.ui.theme.OnViolet
 import com.wingman.app.ui.theme.Overdue
+import com.wingman.app.ui.theme.SoftViolet
 import com.wingman.app.ui.theme.Violet
+import com.wingman.app.voice.MicPermissionException
 import com.wingman.app.ui.theme.VioletPressed
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * Chat.html: the user's sentences on the right, Wingman's replies on the left, with confirmation cards
@@ -98,14 +137,49 @@ fun ChatScreen(
     onInputFocused: () -> Unit = {},
     savedCard: Long? = null,
     onSavedCardHandled: () -> Unit = {},
+    startVoice: Boolean = false,
+    onVoiceStarted: () -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val aiReady by viewModel.aiReady.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val modelStatus by viewModel.modelStatus.collectAsStateWithLifecycle()
+    val haptics = rememberHaptics()
+    val voice by viewModel.voice.collectAsStateWithLifecycle()
+    val voiceProblem by viewModel.voiceFailure.collectAsStateWithLifecycle()
+    val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()
+    val voiceElapsed by viewModel.voiceElapsed.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // RECORD_AUDIO on the first tap; a refusal turns into Wingman explaining, with a way to allow it.
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.startVoice() else viewModel.showVoiceFailure(voiceFailure(MicPermissionException()))
+    }
+    val requestVoice: () -> Unit = {
+        if (viewModel.micPermitted()) viewModel.startVoice() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    val allowMic: () -> Unit = {
+        val activity = context.findActivity()
+        if (activity != null && activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            // Denied for good (or never asked from here): the app's settings page is the only way.
+            context.openAppSettings()
+        }
+    }
+    // Leaving the screen throws away a voice note in progress (the mic only works in the foreground anyway).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.cancelVoice() }
+    // Home's mic: listen as soon as Chat is up (once per request).
+    val currentOnVoiceStarted by rememberUpdatedState(onVoiceStarted)
+    LaunchedEffect(startVoice) {
+        if (!startVoice) return@LaunchedEffect
+        if (aiReady) requestVoice()
+        currentOnVoiceStarted()
+    }
     var draft by rememberSaveable { mutableStateOf("") }
     val inputFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    // The activity's snackbar (the same one Home and the list use), so "Consider it handled." looks the same.
+    val messages = LocalAppMessages.current
     // [focusInput]: the widget's "+" asked for the input bar (it's per back-stack entry, see the NavHost).
     // Consumed once handled (not before: consuming flips the key and would cancel this effect), so returning
     // to this screen later doesn't focus it again. Without a model the bar is disabled and can't take focus;
@@ -132,30 +206,18 @@ fun ChatScreen(
     }
     val currentOnOpenForm by rememberUpdatedState(onOpenForm)
     val currentOnOpenRawForm by rememberUpdatedState(onOpenRawForm)
-    LaunchedEffect(viewModel, snackbarHostState) {
-        coroutineScope {
-            viewModel.events.collect { event ->
-                when (event) {
-                    is ChatEvent.OpenForm -> currentOnOpenForm(event.form.encode(), event.sourceText, event.cardId)
-                    is ChatEvent.OpenRawForm -> currentOnOpenRawForm(event.text)
-                    is ChatEvent.Completed -> {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        launch {
-                            val result = snackbarHostState.showSnackbar(
-                                message = event.event.message,
-                                actionLabel = "Undo",
-                                duration = SnackbarDuration.Long,
-                            )
-                            if (result == SnackbarResult.ActionPerformed) viewModel.undo(event)
-                        }
-                    }
-                }
+    LaunchedEffect(viewModel, messages) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is ChatEvent.OpenForm -> currentOnOpenForm(event.form.encode(), event.sourceText, event.cardId)
+                is ChatEvent.OpenRawForm -> currentOnOpenRawForm(event.text)
+                is ChatEvent.Completed -> messages.showUndo(event.event.message) { viewModel.undo(event) }
             }
         }
     }
 
     val listState = rememberLazyListState()
-    val itemCount = state.items.size + (if (state.thinking) 1 else 0)
+    val itemCount = state.items.size + (if (state.thinking) 1 else 0) + (if (voiceProblem != null) 1 else 0)
     LaunchedEffect(itemCount) {
         if (itemCount > 0) listState.animateScrollToItem(itemCount) // +1 for the intro bubble
     }
@@ -170,20 +232,43 @@ fun ChatScreen(
                 onBack = onBack,
             )
         },
-        snackbarHost = { WingmanSnackbarHost(snackbarHostState) },
+        snackbarHost = { WingmanSnackbarHost(messages.hostState) },
         bottomBar = {
-            AskBar(
-                value = draft,
-                onValueChange = { draft = it },
-                onSend = {
-                    viewModel.send(draft)
-                    draft = ""
+            // The voice bar slides in over the input bar while listening or transcribing.
+            AnimatedContent(
+                targetState = voice != VoiceState.Idle,
+                transitionSpec = {
+                    (fadeIn(Motion.enter()) + slideInVertically(Motion.enter()) { it / 3 }) togetherWith
+                        fadeOut(Motion.exit())
                 },
-                enabled = aiReady,
-                sendEnabled = !state.thinking,
-                placeholder = if (aiReady) ASK_PLACEHOLDER else NO_MODEL_PLACEHOLDER,
-                focusRequester = inputFocus,
-            )
+                label = "inputBar",
+            ) { voiceOn ->
+                if (voiceOn) {
+                    VoiceBar(
+                        state = voice,
+                        level = voiceLevel,
+                        elapsedMs = voiceElapsed,
+                        onStop = viewModel::stopVoice,
+                        onCancel = viewModel::cancelVoice,
+                    )
+                } else {
+                    AskBar(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        onSend = {
+                            viewModel.dismissVoiceFailure()
+                            viewModel.send(draft)
+                            draft = ""
+                        },
+                        onMic = requestVoice,
+                        micEnabled = aiReady && !state.thinking,
+                        enabled = aiReady,
+                        sendEnabled = !state.thinking,
+                        placeholder = if (aiReady) ASK_PLACEHOLDER else NO_MODEL_PLACEHOLDER,
+                        focusRequester = inputFocus,
+                    )
+                }
+            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -193,7 +278,9 @@ fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "intro") {
-                if (aiReady) {
+                if (aiReady && modelStatus == ModelStatus.STUCK) {
+                    WingmanBubble(STUCK_TEXT)
+                } else if (aiReady) {
                     WingmanBubble("Tell me what's coming up, like \"pay rent on the 5th every month\".")
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -201,9 +288,10 @@ fun ChatScreen(
                             "I need my brain first. Import the AI model in Settings and I'll turn " +
                                 "sentences into tasks. Until then, you can add tasks by hand.",
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier.padding(start = 40.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             PillButton(text = "Add by hand", onClick = onAddByHand)
                             PillButton(text = "Settings", onClick = onOpenSettings, kind = PillKind.Outline)
@@ -212,31 +300,86 @@ fun ChatScreen(
                 }
             }
             items(state.items, key = { it.id }) { item ->
+                val arrive = Modifier.animateItem(fadeInSpec = Motion.enter(), placementSpec = Motion.itemPlacement)
                 when (item) {
-                    is ChatItem.User -> UserBubble(item.text)
-                    is ChatItem.Wingman -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    is ChatItem.User -> Box(arrive) { UserBubble(item.text, fromVoice = item.fromVoice) }
+                    is ChatItem.Wingman -> Column(arrive, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         WingmanBubble(item.text)
-                        item.formTitle?.let { title ->
-                            PillButton(
-                                text = "Open the form",
-                                onClick = { onOpenRawForm(title) },
-                                kind = PillKind.Outline,
-                                height = 40.dp,
-                                textStyle = MaterialTheme.typography.labelMedium,
+                        if (item.retry != null || item.formTitle != null) {
+                            FlowRow(
                                 modifier = Modifier.padding(start = 40.dp),
-                            )
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (item.retry != null) {
+                                    PillButton(
+                                        text = "Try again",
+                                        onClick = { viewModel.retry(item.id) },
+                                        enabled = !state.thinking,
+                                        height = 40.dp,
+                                        textStyle = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                                item.formTitle?.let { title ->
+                                    PillButton(
+                                        text = "Open the form",
+                                        onClick = { onOpenRawForm(title) },
+                                        kind = PillKind.Outline,
+                                        height = 40.dp,
+                                        textStyle = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
                         }
                     }
-                    is ChatItem.Answer -> AnswerBubble(item.answer)
+                    is ChatItem.Answer -> Box(arrive) { AnswerBubble(item.answer) }
                     is ChatItem.Card -> ProposalCard(
                         item = item,
-                        onConfirm = { viewModel.confirm(item.id) },
+                        onConfirm = {
+                            if (item.proposal.isDestructive()) haptics.reject() else haptics.confirm()
+                            viewModel.confirm(item.id)
+                        },
                         onEdit = { viewModel.edit(item.id) },
                         onCancel = { viewModel.cancel(item.id) },
+                        modifier = arrive,
                     )
                 }
             }
-            if (state.thinking) item(key = "typing") { TypingBubble() }
+            voiceProblem?.let { problem ->
+                item(key = "voice-problem") {
+                    Column(
+                        modifier = Modifier.animateItem(fadeInSpec = Motion.enter(), fadeOutSpec = null),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WingmanBubble(problem.message)
+                        FlowRow(
+                            modifier = Modifier.padding(start = 40.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (problem.needsPermission) {
+                                PillButton(text = "Allow the microphone", onClick = allowMic, height = 40.dp,
+                                    textStyle = MaterialTheme.typography.labelMedium)
+                            }
+                            if (problem.retry) {
+                                PillButton(text = "Try again", onClick = requestVoice, height = 40.dp,
+                                    textStyle = MaterialTheme.typography.labelMedium, enabled = !state.thinking)
+                            }
+                            PillButton(text = "Type instead", onClick = viewModel::dismissVoiceFailure,
+                                kind = PillKind.Outline, height = 40.dp, textStyle = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+            if (state.thinking) {
+                item(key = "typing") {
+                    TypingBubble(
+                        waking = modelStatus == ModelStatus.WAKING,
+                        // No fade-out: the reply takes its place straight away (a fading-out item lingered here while
+                        // the list scrolled to the reply).
+                        modifier = Modifier.animateItem(fadeInSpec = Motion.enter(), fadeOutSpec = null),
+                    )
+                }
+            }
         }
     }
 }
@@ -265,25 +408,35 @@ private fun WingmanBubble(text: String) {
             modifier = Modifier
                 .widthIn(max = 280.dp)
                 .clip(WingmanShape)
-                .background(Color.White)
+                .background(CardSurface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
 
 @Composable
-private fun UserBubble(text: String) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+private fun UserBubble(text: String, fromVoice: Boolean = false) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
-            color = Color.White,
+            color = OnViolet,
             modifier = Modifier
                 .widthIn(max = 270.dp)
                 .clip(UserShape)
                 .background(Violet)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
+        if (fromVoice) {
+            Row(
+                modifier = Modifier.padding(top = 4.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Muted, modifier = Modifier.size(14.dp))
+                Text("from voice", style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+        }
     }
 }
 
@@ -294,7 +447,7 @@ private fun AnswerBubble(answer: QueryAnswer) {
             modifier = Modifier
                 .widthIn(max = 300.dp)
                 .clip(WingmanShape)
-                .background(Color.White)
+                .background(CardSurface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(answer.heading, style = MaterialTheme.typography.bodyLarge, color = Ink)
@@ -332,38 +485,82 @@ private fun AnswerBubble(answer: QueryAnswer) {
     }
 }
 
-/** "Wingman is typing": three dots fading in turn. */
+/**
+ * "Wingman is thinking": three dots bouncing in turn in a Wingman bubble. While the model is still loading
+ * ([waking]) it says "Waking up Wingman…" over an indeterminate bar instead. Still dots with "Remove animations".
+ */
 @Composable
-private fun TypingBubble() {
-    val transition = rememberInfiniteTransition(label = "typing")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1200), RepeatMode.Restart),
-        label = "dots",
-    )
-    WingmanRow {
-        Row(
-            modifier = Modifier
-                .clip(WingmanShape)
-                .background(Color.White)
-                .padding(horizontal = 18.dp, vertical = 17.dp)
-                .semantics { contentDescription = "Wingman is thinking" },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            repeat(3) { index ->
-                val lit = phase.toInt() == index
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .alpha(if (lit) 1f else 0.35f)
-                        .clip(CircleShape)
-                        .background(Violet),
-                )
+private fun TypingBubble(waking: Boolean, modifier: Modifier = Modifier) {
+    val reduce = LocalReduceMotion.current
+    val accent = Accent
+    Box(modifier) {
+        WingmanRow {
+            AnimatedContent(
+                targetState = waking,
+                transitionSpec = { fadeIn(Motion.enter()) togetherWith fadeOut(Motion.exit()) },
+                label = "typing",
+            ) { isWaking ->
+                if (isWaking) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 200.dp, max = 280.dp)
+                            .clip(WingmanShape)
+                            .background(CardSurface)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(WAKING_TEXT, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                            color = accent,
+                            trackColor = SoftViolet,
+                        )
+                    }
+                } else {
+                    BouncingDots(reduce, accent)
+                }
             }
         }
     }
 }
+
+@Composable
+private fun BouncingDots(reduce: Boolean, color: Color) {
+    val transition = rememberInfiniteTransition(label = "dots")
+    // One cycle: each dot rises and falls in turn, then a short rest.
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = DOTS_CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase",
+    )
+    val lift = with(LocalDensity.current) { 5.dp.toPx() }
+    Row(
+        modifier = Modifier
+            .clip(WingmanShape)
+            .background(CardSurface)
+            .padding(horizontal = 18.dp, vertical = 17.dp)
+            .semantics { contentDescription = "Wingman is thinking" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(3) { index ->
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .graphicsLayer {
+                        val bounce = if (reduce) 0f else dotBounce(phase, index)
+                        translationY = -bounce * lift
+                        alpha = 0.45f + 0.55f * bounce
+                    }
+                    .clip(CircleShape)
+                    .background(color),
+            )
+        }
+    }
+}
+
+private const val DOTS_CYCLE_MS = 1100
 
 /** The confirmation card from Chat.html, inside Wingman's reply flow (indented past the avatar). */
 @Composable
@@ -372,17 +569,38 @@ private fun ProposalCard(
     onConfirm: () -> Unit,
     onEdit: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val status = item.status
     val open = status == CardStatus.Pending
+    // Springs in once, the first time the card shows (not again after scrolling back or rotating).
+    val reduce = LocalReduceMotion.current
+    var arrived by rememberSaveable(item.id) { mutableStateOf(false) }
+    val pop = remember { Animatable(if (arrived || reduce) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (!arrived) {
+            pop.animateTo(1f, Motion.enterSpring())
+            arrived = true
+        }
+    }
+    val rise = with(LocalDensity.current) { 16.dp.toPx() }
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .graphicsLayer {
+                val p = pop.value
+                scaleX = 0.94f + 0.06f * p
+                scaleY = 0.94f + 0.06f * p
+                translationY = (1f - p) * rise
+                alpha = p.coerceIn(0f, 1f)
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
             .padding(start = 40.dp)
             .fillMaxWidth()
             .alpha(if (status == CardStatus.Cancelled) 0.6f else 1f)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(CardSurface)
             .border(1.dp, Hairline, RoundedCornerShape(20.dp))
+            .animateContentSize(Motion.standard())
             .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 16.dp),
     ) {
         when (val proposal = item.proposal) {
@@ -412,7 +630,11 @@ private fun ProposalCard(
                         onCancel = onCancel,
                     )
                 } else if (isCreate) {
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         PillButton(text = "Edit", onClick = onEdit, kind = PillKind.Outline)
                         PillButton(text = "Cancel", onClick = onCancel, kind = PillKind.Outline)
                     }
@@ -521,15 +743,17 @@ private fun CardButtons(
 /** A red pill for "Delete". */
 @Composable
 private fun DangerButton(text: String, onClick: () -> Unit, enabled: Boolean, modifier: Modifier) {
+    val source = rememberPressSource()
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        interactionSource = source,
+        modifier = modifier.pressScale(source, PRESS_SCALE_SMALL).defaultMinSize(minHeight = 48.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Overdue,
+            containerColor = Danger,
             contentColor = Color.White,
-            disabledContainerColor = Overdue.copy(alpha = 0.5f),
+            disabledContainerColor = Danger.copy(alpha = 0.5f),
         ),
         contentPadding = PaddingValues(horizontal = 18.dp),
         elevation = null,
@@ -548,4 +772,22 @@ private fun StatusLine(text: String, color: Color, check: Boolean = false) {
         if (check) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Text(text = text, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = color)
     }
+}
+
+private fun Proposal.isDestructive(): Boolean = this is Proposal.Change && card.destructive
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
+private fun Context.openAppSettings() {
+    startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }
