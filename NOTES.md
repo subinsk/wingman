@@ -4,7 +4,7 @@ Decisions made while building, and things to do by hand on the phone.
 
 ## Status
 
-- **1.0.0 (15 Oct 2026)** — M0–M5 and v2/v3/v4 built; 818 unit tests green; signed release APK `D:\wingman-develease\wingman-1.0.0.apk` (arm64-v8a + x86_64). Install steps: `INSTALL.md`. Not verifiable on the laptop (check on the Pixel): GPU speed, real-mic voice (English + Hinglish), Gmail sign-in (needs your Cloud project, `docs/GMAIL_SETUP.md`), SMS/listener after "Allow restricted settings".
+- **1.0.0 (15 Oct 2026)** — M0–M5 and v2/v3/v4 built; 818 unit tests green; signed release APK `D:/wingman-dev/release/wingman-1.0.0.apk` (arm64-v8a + x86_64). Install steps: `INSTALL.md`. Not verifiable on the laptop (check on the Pixel): GPU speed, real-mic voice (English + Hinglish), Gmail sign-in (needs your Cloud project, `docs/GMAIL_SETUP.md`), SMS/listener after "Allow restricted settings".
 
 - **M0 (skeleton)** — done.
 - **M1 (manual tasks)** — done: priority-sorted list, add/edit form, complete with Undo, delete with
