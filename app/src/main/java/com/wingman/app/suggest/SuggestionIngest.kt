@@ -77,6 +77,16 @@ class SuggestionIngest @Inject constructor(
             .mapTo(HashSet()) { CalendarSuggestions.sourceKey(it) }
     }
 
+    /**
+     * One calendar scan of [from, to): first forgets the NEW suggestions whose instance is gone or moved, *then* offers
+     * the instances, so a moved event's old row can't block its new one through the same-day fingerprint. Returns how
+     * many were added.
+     */
+    suspend fun syncCalendar(events: List<CalendarEvent>, from: Long, to: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
+        repository.forgetUnseenCalendar(from, to, calendarKeys(events, zone))
+        return fromCalendar(events, zone)
+    }
+
     /** Calendar instances from a scan. Returns how many were added. */
     suspend fun fromCalendar(events: List<CalendarEvent>, zone: ZoneId = ZoneId.systemDefault()): Int {
         val now = clock.instant()

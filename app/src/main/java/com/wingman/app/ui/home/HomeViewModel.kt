@@ -13,6 +13,8 @@ import com.wingman.app.domain.Task
 import com.wingman.app.domain.dueLabel
 import com.wingman.app.domain.effectiveDueAt
 import com.wingman.app.domain.needsYouCount
+import com.wingman.app.domain.suggest.SuggestionStatus
+import com.wingman.app.domain.suggest.toTask
 import com.wingman.app.domain.widgetStatus
 import com.wingman.app.reminders.ReminderPermissions
 import com.wingman.app.ui.AppScope
@@ -21,6 +23,7 @@ import com.wingman.app.ui.components.AppMessages
 import com.wingman.app.ui.components.ModelStatus
 import com.wingman.app.ui.components.modelStatus
 import com.wingman.app.ui.tasks.TaskCompleter
+import com.wingman.app.ui.tasks.TaskForm
 import com.wingman.app.ui.tasks.TaskRowUi
 import com.wingman.app.ui.tasks.minuteTicker
 import com.wingman.app.ui.tasks.toRowUi
@@ -38,12 +41,16 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
+
+/** A "Wingman noticed" card's Edit: the task form, prefilled ([TaskForm.encode]), for suggestion [id]. */
+data class SuggestionEdit(val id: Long, val prefill: String, val sourceText: String)
 
 /** One line in the briefing card: "Pay rent · 2 days late". */
 data class BriefingLine(val taskId: Long, val title: String, val text: String, val updatedAt: Long)
@@ -130,6 +137,18 @@ class HomeViewModel @Inject constructor(
             } ?: return@launch
             messages.showUndo("Added. I'll remind you.") { suggestions.undoAccept(id, taskId) }
         }
+    }
+
+    /**
+     * Edit before adding: the form, prefilled the way Add would make the task. Null if the card is gone or was
+     * handled meanwhile. Saving the form claims the card ([com.wingman.app.ui.tasks.TaskEditViewModel]).
+     */
+    suspend fun suggestionEdit(id: Long): SuggestionEdit? {
+        val suggestion = suggestions.get(id)?.takeIf { it.status == SuggestionStatus.NEW } ?: return null
+        val prefill = withContext(Dispatchers.Default) {
+            TaskForm.from(suggestion.toTask(clock.instant()), ZoneId.systemDefault()).encode()
+        }
+        return SuggestionEdit(id, prefill, suggestion.snippet)
     }
 
     /** "Not this one", with Undo. */

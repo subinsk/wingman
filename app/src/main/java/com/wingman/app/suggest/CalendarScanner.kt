@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.wingman.app.data.SuggestionRepository
 import com.wingman.app.domain.suggest.CalendarEvent
 import com.wingman.app.domain.suggest.CalendarSuggestions
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,7 +26,6 @@ import javax.inject.Singleton
 class CalendarScanner @Inject constructor(
     @ApplicationContext private val context: Context,
     private val ingest: SuggestionIngest,
-    private val repository: SuggestionRepository,
     private val settings: SuggestSettings,
     private val clock: Clock,
 ) {
@@ -43,10 +41,8 @@ class CalendarScanner @Inject constructor(
         val events = runCatching { query(from - DAY_MS, to) }
             .onFailure { Log.w(TAG, "Couldn't read the calendar", it) }
             .getOrNull() ?: return@withContext 0
-        // Forget NEW suggestions of instances that moved or went away *first*, so a moved event's old row can't block
-        // its new one through the same-day fingerprint.
-        repository.forgetUnseenCalendar(from, to, ingest.calendarKeys(events))
-        val added = ingest.fromCalendar(events)
+        // Forgets NEW suggestions of instances that moved or went away *first*, then offers.
+        val added = ingest.syncCalendar(events, from, to)
         settings.lastCalendarScanAt = from
         Log.i(TAG, "Calendar scan: ${events.size} instances in $days days, $added suggestions")
         added

@@ -76,15 +76,24 @@ class BriefSettings @Inject constructor(
         reschedule(catchUp = false)
     }
 
-    /** See [briefHandledDayOnChange]: persisted, so a later catch-up re-arm doesn't post today's brief anyway. */
+    /**
+     * See [briefHandledDayOnChange]: persisted, so a later catch-up re-arm doesn't post today's brief anyway. Kept
+     * apart from [lastPostedOn] and replaced on every change, so moving the time to later today (after switching
+     * on late) still sends today's brief, while one that really went out is never sent twice.
+     */
     private fun skipTodayIfPassed() {
-        val day = briefHandledDayOnChange(alarm.now(), ZoneId.systemDefault(), _time.value) ?: return
+        val day = briefHandledDayOnChange(alarm.now(), ZoneId.systemDefault(), _time.value)
         // From the Settings screen (main thread): apply, not commit. The alarm below is set for tomorrow either way.
-        prefs.edit { putString(KEY_LAST_POSTED, day.toString()) }
+        prefs.edit { if (day != null) putString(KEY_SKIPPED_ON, day.toString()) else remove(KEY_SKIPPED_ON) }
     }
 
     /** The local day the last brief went out (in the zone of that moment), or null. */
-    fun lastPostedOn(): LocalDate? = prefs.getString(KEY_LAST_POSTED, null)?.let {
+    fun lastPostedOn(): LocalDate? = readDay(KEY_LAST_POSTED)
+
+    /** The day switching the brief on (or moving it) after its time skipped, or null ([briefHandledDayOnChange]). */
+    fun skippedOn(): LocalDate? = readDay(KEY_SKIPPED_ON)
+
+    private fun readDay(key: String): LocalDate? = prefs.getString(key, null)?.let {
         runCatching { LocalDate.parse(it) }.getOrNull()
     }
 
@@ -103,7 +112,7 @@ class BriefSettings @Inject constructor(
             alarm.cancel()
             return
         }
-        alarm.arm(_time.value, lastPosted = if (catchUp) lastPostedOn() else alarm.today())
+        alarm.arm(_time.value, lastPosted = if (catchUp) lastPostedOn() else alarm.today(), skippedOn = skippedOn())
     }
 
     private fun readTime(): LocalTime = prefs.getString(KEY_TIME, null)?.let {
@@ -119,6 +128,7 @@ class BriefSettings @Inject constructor(
         const val KEY_ENABLED = "enabled"
         const val KEY_TIME = "time"
         const val KEY_LAST_POSTED = "last_posted_on"
+        const val KEY_SKIPPED_ON = "skipped_on"
     }
 }
 
@@ -140,8 +150,8 @@ class MorningBriefAlarm @Inject constructor(
 
     internal fun today(): LocalDate = clock.instant().atZone(ZoneId.systemDefault()).toLocalDate()
 
-    fun arm(time: LocalTime, lastPosted: LocalDate?) {
-        val at = nextBriefAt(clock.instant(), ZoneId.systemDefault(), time, lastPosted)
+    fun arm(time: LocalTime, lastPosted: LocalDate?, skippedOn: LocalDate? = null) {
+        val at = nextBriefAt(clock.instant(), ZoneId.systemDefault(), time, lastPosted, skippedOn)
         val pending = pendingIntent(scheduledAt = at.toEpochMilli())
         try {
             if (alarms.canScheduleExactAlarms()) {
@@ -204,7 +214,7 @@ class MorningBriefWorker @AssistedInject constructor(
         val now = clock.instant()
         val zone = ZoneId.systemDefault()
         val scheduledAt = inputData.getLong(KEY_SCHEDULED_AT, 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
-        val delivery = briefDelivery(scheduledAt, now, zone, settings.lastPostedOn())
+        val delivery = briefDelivery(scheduledAt, now, zone, settings.lastPostedOn(), settings.skippedOn())
         if (force || (settings.enabled.value && delivery.post)) {
             val brief = morningBrief(taskDao.getOpen().map { it.toDomain() }, now, zone)
             val shown = notifier.showBrief(brief, now)

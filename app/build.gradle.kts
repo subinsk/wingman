@@ -17,9 +17,14 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 2
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // LiteRT-LM only ships arm64-v8a and x86_64 natives; the phone is arm64, the emulator x86_64.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     // Release signing: the keystore and its passwords live outside the repo. Point the Gradle property

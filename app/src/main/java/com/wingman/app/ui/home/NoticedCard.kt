@@ -35,7 +35,8 @@ import com.wingman.app.ui.theme.SoftViolet
 
 /**
  * One "Wingman noticed" row (Home.html): the source's icon tile, the title, "From Gmail · Airtel · Due Sun 18 Oct ·
- * ₹499", **Add** and a dismiss. Tapping the row shows the source text (the email's subject and preview, the SMS).
+ * ₹499", **Add** and a dismiss. Tapping the row shows the source text (the email's subject and preview, the SMS) and
+ * **Edit before adding**.
  */
 @Composable
 fun NoticedRowView(
@@ -44,6 +45,7 @@ fun NoticedRowView(
     onToggle: () -> Unit,
     onAdd: () -> Unit,
     onDismiss: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     Column(
         Modifier
@@ -71,13 +73,17 @@ fun NoticedRowView(
                 Icon(painterResource(R.drawable.ic_close), contentDescription = "Not this one: ${row.title}", tint = Muted)
             }
         }
-        if (expanded && row.snippet.isNotBlank()) {
-            Text(
-                text = row.snippet,
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-                modifier = Modifier.padding(start = 52.dp, bottom = 10.dp),
-            )
+        // Expanded: the text it was noticed in, and Edit (the form, prefilled, to fix the date or title first).
+        if (expanded) {
+            Column(
+                modifier = Modifier.padding(start = 52.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (row.snippet.isNotBlank()) {
+                    Text(text = row.snippet, style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
+                PillButton(text = "Edit before adding", onClick = onEdit, kind = PillKind.Outline, height = 40.dp)
+            }
         }
     }
 }

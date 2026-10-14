@@ -128,3 +128,10 @@ fun planIndex(current: Map<Long, String>, stored: Map<Long, String>): IndexPlan 
     embed = current.filter { (id, hash) -> stored[id] != hash }.keys.sorted(),
     delete = stored.keys.filter { it !in current }.sorted(),
 )
+
+/**
+ * One index batch's results from the engine (null = that text was refused). Every text of a batch of two or more
+ * failing is the engine's trouble, not the texts': the run stops and a later one retries, instead of storing a skip for
+ * each. Otherwise a refused text is stored as a skip (its hash, no vector) and the run goes on.
+ */
+fun batchFailedEntirely(results: List<FloatArray?>): Boolean = results.size > 1 && results.all { it == null }

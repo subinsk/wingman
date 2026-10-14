@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.wingman.app.ai.embed.EmbeddingIndexer
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
+import com.wingman.app.ai.embed.EmbeddingIndexWorker
 import com.wingman.app.ai.embed.EmbeddingManager
 import com.wingman.app.ai.embed.MemoryAnswerer
 import com.wingman.app.ai.embed.SemanticSearch
@@ -13,12 +15,12 @@ import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.LocationTrigger
 import com.wingman.app.domain.Task
 import com.wingman.app.location.GeofenceManager
+import com.wingman.app.location.GeofenceSyncWorker
 import com.wingman.app.location.LocationHelper
-import com.wingman.app.suggest.CalendarScanner
 import com.wingman.app.suggest.NotificationAccess
-import com.wingman.app.suggest.SmsScanner
 import com.wingman.app.suggest.SuggestPermissions
 import com.wingman.app.suggest.SuggestSettings
+import com.wingman.app.suggest.SuggestionScanWorker
 import com.wingman.app.domain.suggest.NotificationScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -37,17 +39,18 @@ import javax.inject.Inject
  * Commands: `status`, `suggestions`, `accept` / `dismiss` (arg = id), `scan` (SMS + calendar now), `geotask`
  * (arg = "lat,lng,radius,ARRIVE|LEAVE,label,title"), `geosync`, `here` (current location), `index`, `search` (arg =
  * query), `memory` (arg = question), `complete` / `delete` (arg = task id), `clearSuggestions`, `unloadEmbed`, `scope` (arg = DEFAULT_APPS | ALL_EXCEPT_MESSAGING).
+ *
+ * A broadcast has about 10 s: the slow commands (`scan`, `geosync`, `index`) only enqueue their worker and log
+ * "queued"; their results appear under the workers' tags (`Suggestions`, `Geofences`, `Embedding`). Everything else is
+ * cut off after [TIMEOUT_MS].
  */
 @AndroidEntryPoint
 class V3DebugReceiver : BroadcastReceiver() {
 
     @Inject lateinit var suggestions: SuggestionRepository
     @Inject lateinit var tasks: TaskRepository
-    @Inject lateinit var sms: SmsScanner
-    @Inject lateinit var calendar: CalendarScanner
     @Inject lateinit var geofences: GeofenceManager
     @Inject lateinit var location: LocationHelper
-    @Inject lateinit var indexer: EmbeddingIndexer
     @Inject lateinit var embeddings: EmbeddingManager
     @Inject lateinit var search: SemanticSearch
     @Inject lateinit var memory: MemoryAnswerer
@@ -83,7 +86,10 @@ class V3DebugReceiver : BroadcastReceiver() {
             }
             "accept" -> log("accept ${arg} → task ${suggestions.accept(arg.toLong())}")
             "dismiss" -> log("dismiss ${arg} → ${suggestions.dismiss(arg.toLong())}")
-            "scan" -> log("scan: sms ${sms.scanRecent()} calendar ${calendar.scan()}")
+            "scan" -> {
+                SuggestionScanWorker.runNow(context)
+                log("scan queued (SMS since the last scan + calendar; see tag Suggestions)")
+            }
             "geotask" -> {
                 val p = arg.split(",").map { it.trim() }
                 val now = clock.millis()
@@ -96,11 +102,15 @@ class V3DebugReceiver : BroadcastReceiver() {
                 log("geotask → task $id; fences=${geofences.registered().keys}")
             }
             "geosync" -> {
-                geofences.reRegisterAll()
-                log("fences=${geofences.registered()}")
+                GeofenceSyncWorker.enqueue(context, force = true)
+                log("forced geofence sync queued (see tag Geofences); registered now=${geofences.registered()}")
             }
             "here" -> log("current location: ${location.currentLocation()}")
-            "index" -> log("indexed ${indexer.indexNow()} (load ${embeddings.lastLoadMs} ms, last embed ${embeddings.lastEmbedMs} ms)")
+            "index" -> {
+                // No debounce; the worker still needs the foreground or charging (an emulator usually charges).
+                WorkManager.getInstance(context).enqueue(OneTimeWorkRequest.from(EmbeddingIndexWorker::class.java))
+                log("index run queued (see tag Embedding; last load ${embeddings.lastLoadMs} ms, last embed ${embeddings.lastEmbedMs} ms)")
+            }
             "search" -> search.search(arg, k = 8, minScore = -1f).forEach {
                 log("hit task ${it.taskId} ${tasks.get(it.taskId)?.title} score=${"%.3f".format(it.score)}")
             }
@@ -118,7 +128,7 @@ class V3DebugReceiver : BroadcastReceiver() {
 
     private companion object {
         const val TAG = "V3Debug"
-        /** Under the ~10 s a broadcast may run (goAsync); slow commands (index, scan) are cut off, see the log. */
-        const val TIMEOUT_MS = 9_000L
+        /** Well under the ~10 s a broadcast may run (goAsync); the slow commands go to WorkManager instead. */
+        const val TIMEOUT_MS = 8_000L
     }
 }

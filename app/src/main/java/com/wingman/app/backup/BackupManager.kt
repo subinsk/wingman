@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.time.Clock
@@ -130,12 +129,17 @@ class BackupManager @Inject constructor(
     suspend fun load(uri: Uri, passphrase: CharArray?): LoadedBackup = operation {
         step(BackupStep.READING)
         val bytes = try {
-            fileOp { open(uri).use(::readCapped) }
+            fileOp { open(uri).use { readBackupBytes(it, MAX_BYTES) } }
         } catch (e: OutOfMemoryError) {
             // Only possible for something huge that still looked like a backup at the start.
             throw BackupException.NotABackup()
         }
-        decode(bytes, passphrase)
+        try {
+            decode(bytes, passphrase)
+        } catch (e: OutOfMemoryError) {
+            // Under the size cap but still too much to decrypt and parse on this phone.
+            throw BackupException.TooLarge()
+        }
     }
 
     /** Restores a [load]ed backup. Replace wipes the current tasks first: the UI confirms before calling it. */
@@ -168,30 +172,6 @@ class BackupManager @Inject constructor(
 
     private fun open(uri: Uri): InputStream =
         context.contentResolver.openInputStream(uri) ?: throw IOException("no input stream")
-
-    /**
-     * Reads the start first and gives up at once on anything that doesn't begin like a backup (a video picked by
-     * mistake), so only a plausible file is read in full, and never more than [MAX_BYTES].
-     */
-    private fun readCapped(input: InputStream): ByteArray {
-        val head = readUpTo(input, BackupFormat.PEEK_BYTES)
-        if (!BackupFormat.looksLikeBackup(head)) throw BackupException.NotABackup()
-        val rest = readUpTo(input, MAX_BYTES + 1 - head.size)
-        if (head.size + rest.size > MAX_BYTES) throw BackupException.TooLarge()
-        return head + rest
-    }
-
-    /** At most [limit] bytes (InputStream.readNBytes is API 33+). */
-    private fun readUpTo(input: InputStream, limit: Int): ByteArray {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
-        while (out.size() < limit) {
-            val read = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
-            if (read < 0) break
-            out.write(buffer, 0, read)
-        }
-        return out.toByteArray()
-    }
 
     private fun step(value: BackupStep) {
         _progress.value = value

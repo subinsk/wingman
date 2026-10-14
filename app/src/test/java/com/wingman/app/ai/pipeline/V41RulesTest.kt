@@ -95,6 +95,17 @@ class V41RulesTest {
     }
 
     @Test
+    fun `spelled-out ordinals come out of titles only in date position`() {
+        assertEquals("Pay rent", clean("Pay rent on the twenty-first", "pay rent on the twenty-first"))
+        assertEquals("Dentist visit", clean("Dentist visit the twelfth", "dentist visit the twelfth"))
+        assertEquals("Visa interview", clean("Visa interview on third November", "visa interview on third november"))
+        assertEquals("Pay rent", clean("Pay rent on the fifth of every month", "pay rent on the fifth of every month"))
+        // Not in date position: kept.
+        assertEquals("Sign up for first aid course", clean("Sign up for first aid course tomorrow", "sign up for first aid course tomorrow"))
+        assertEquals("Wait a second", clean("Wait a second", "wait a second tomorrow"))
+    }
+
+    @Test
     fun `titles are never reduced below two meaningful words`() {
         assertEquals("Gym tomorrow", clean("Gym tomorrow", "gym tomorrow"))
         assertEquals("Gym every Monday and Thursday", clean("Gym every Monday and Thursday", "gym every monday and thursday"))

@@ -184,6 +184,39 @@ class MorningBriefTest {
     }
 
     @Test
+    fun `a skip recorded on a settings change holds through a catch-up re-arm and a delivery`() {
+        val oct8 = LocalDate.of(2026, 10, 8)
+        // Switched on at 08:30 with an 08:00 brief: today is skipped, so the app-start re-arm at 09:00 says tomorrow.
+        assertEquals(at(9, 8), nextBriefAt(at(8, 9), kolkata, eight, lastPostedOn = null, skippedOn = oct8))
+        // A stray delivery for today (an old alarm) doesn't post either; one for yesterday still does.
+        assertFalse(briefDelivery(at(8, 8), at(8, 8, 30), kolkata, lastPostedOn = null, skippedOn = oct8).post)
+        assertTrue(briefDelivery(at(7, 22), at(8, 7), kolkata, lastPostedOn = null, skippedOn = oct8).post)
+    }
+
+    @Test
+    fun `switched on late, then moved to later today, today's brief still goes out`() {
+        val ten = LocalTime.of(10, 0)
+        // 08:30: on, with 08:00 → skip 8 Oct. 09:30: moved to 10:00, still ahead → the skip is cleared (null).
+        assertEquals(LocalDate.of(2026, 10, 8), briefHandledDayOnChange(at(8, 8, 30), kolkata, eight))
+        val skip = briefHandledDayOnChange(at(8, 9, 30), kolkata, ten)
+        assertEquals(null, skip)
+        assertEquals(at(8, 10), nextBriefAt(at(8, 9, 30), kolkata, ten, lastPostedOn = null, skippedOn = skip))
+        assertEquals(
+            BriefDelivery(LocalDate.of(2026, 10, 8), post = true),
+            briefDelivery(at(8, 10), at(8, 10), kolkata, lastPostedOn = null, skippedOn = skip),
+        )
+    }
+
+    @Test
+    fun `a brief that really went out today isn't sent again when the time moves later`() {
+        val oct8 = LocalDate.of(2026, 10, 8)
+        // Posted at 08:00, moved to 10:00 at 09:30 (no skip): armed for 10:00, but that delivery doesn't post.
+        assertFalse(briefDelivery(at(8, 10), at(8, 10), kolkata, lastPostedOn = oct8, skippedOn = null).post)
+        // And a catch-up re-arm after 10:00 goes to tomorrow.
+        assertEquals(at(9, 10), nextBriefAt(at(8, 11), kolkata, LocalTime.of(10, 0), lastPostedOn = oct8))
+    }
+
+    @Test
     fun `exactly at the time counts as passed`() {
         assertEquals(LocalDate.of(2026, 10, 8), briefHandledDayOnChange(at(8, 8), kolkata, eight))
     }

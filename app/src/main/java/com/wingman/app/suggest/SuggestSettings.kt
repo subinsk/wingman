@@ -72,6 +72,12 @@ class SuggestSettings @Inject constructor(@ApplicationContext context: Context) 
             return prefs.getLong(KEY_LAST_SMS_SCAN, 0L) to prefs.getLong(KEY_LAST_CALENDAR_SCAN, 0L)
         }
 
+        /** Whether the SMS and calendar switches are on (start-up check: a paused source doesn't count as due). */
+        fun sourcesOn(context: Context): Pair<Boolean, Boolean> {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            return prefs.getBoolean(KEY_SMS, true) to prefs.getBoolean(KEY_CALENDAR, true)
+        }
+
         private const val KEY_SCOPE = "notification_scope"
         private const val KEY_NOTIFICATIONS = "notifications_on"
         private const val KEY_SMS = "sms_on"

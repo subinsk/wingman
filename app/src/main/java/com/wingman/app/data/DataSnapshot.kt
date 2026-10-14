@@ -56,6 +56,13 @@ data class RestorePlan(
     val tasksSkipped: Int,
 ) {
     val keepIds: Boolean get() = mode == RestoreMode.REPLACE
+
+    /**
+     * Replace only: every task goes and the backup's reuse their ids, so each suggestion's `taskId` would point
+     * at a deleted task or, worse, at an unrelated restored one. They're unlinked (set to null, the suggestion
+     * keeps its status) in the same transaction. A merge keeps the tasks, so their links stay.
+     */
+    val unlinkSuggestions: Boolean get() = mode == RestoreMode.REPLACE
 }
 
 /** Two tasks are "the same task" when they were created at the same moment with the same title. */

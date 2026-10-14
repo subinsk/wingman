@@ -420,11 +420,14 @@ object SuggestionExtractor {
         /**
          * A bill-like candidate (BILL/BILLS) due on a [PAY_ANCHOR] date. Undated only for a trusted sender's
          * explicit "premium due"/"bill is due". An untrusted sender needs a [provider] or an [amount] and a date.
+         * Nothing to pay (₹0, a negative or "Cr" amount, a credit balance and no amount) is a Reject.
          */
         fun payment(title: String, provider: Boolean, amount: DueAmount?): Outcome {
             val due = anchored(PAY_ANCHOR)
             if (!trusted && (due == null || (!provider && amount == null))) return Outcome.Reject
             if (amount?.nothingDue == true) return Outcome.Reject
+            // "Your account has a credit balance of Rs 200" with no amount due: nothing to pay.
+            if (amount == null && Amounts.saysCreditBalance(text)) return Outcome.Reject
             if (due == null) {
                 return if (STRONG_UNDATED.containsMatchIn(text)) {
                     Outcome.Found(

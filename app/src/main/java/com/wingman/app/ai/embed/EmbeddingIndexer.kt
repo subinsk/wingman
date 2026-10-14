@@ -28,6 +28,7 @@ import com.wingman.app.data.db.MemoryDao
 import com.wingman.app.data.toDomain
 import com.wingman.app.domain.embed.EmbeddingText
 import com.wingman.app.domain.embed.Vectors
+import com.wingman.app.domain.embed.batchFailedEntirely
 import com.wingman.app.domain.embed.planIndex
 import dagger.Binds
 import dagger.Module
@@ -57,8 +58,9 @@ import javax.inject.Singleton
  * else doesn't. Deleted tasks lose their vector by cascade.
  *
  * Runs only while the app is in the foreground or the phone is charging: a task change asks for a debounced one-time
- * job ([EmbeddingIndexWorker], a few seconds later, KEEP so a burst is one run), the app coming to the foreground asks
- * again, and a daily job that needs charging catches up the rest. Nothing happens without the model file.
+ * job ([EmbeddingIndexWorker], a few seconds later; a burst is one run, and a change during a run appends another,
+ * [requestIndex]), the app coming to the foreground asks again, and a daily job that needs charging catches up the
+ * rest. Nothing happens without the model file.
  */
 @Singleton
 class EmbeddingIndexer @Inject constructor(
@@ -145,7 +147,7 @@ class EmbeddingIndexer @Inject constructor(
                 for (batch in plan.embed.chunked(BATCH)) {
                     val vectors = manager.embedEach(batch.map { texts.getValue(it) })
                     // Every text failing is the engine, not the texts: stop and let a later run try again.
-                    if (batch.size > 1 && vectors.all { it == null }) {
+                    if (batchFailedEntirely(vectors)) {
                         throw AiUnavailableException("the embedding model failed on every text")
                     }
                     batch.zip(vectors).forEach { (id, vector) ->

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.wingman.app.data.EditResult
+import com.wingman.app.data.SuggestionRepository
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.Completion
 import com.wingman.app.domain.DraftError
@@ -112,6 +113,7 @@ class TaskEditViewModel @Inject constructor(
     private val messages: AppMessages,
     private val locationHelper: LocationHelper,
     private val geofences: GeofenceManager,
+    private val suggestions: SuggestionRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<TaskEditRoute>()
@@ -246,10 +248,8 @@ class TaskEditViewModel @Inject constructor(
             val before = permission.value
             val state = readPermission()
             permission.value = state
-            // The first read only fills the state in; a later change came from Settings.
-            if (before != null && state != before && state != LocationPermissionState.NONE) {
-                launch(Dispatchers.IO) { geofences.syncNow() }
-            }
+            // The first read only fills the state in; a later change (a grant or a revoke) came from Settings.
+            if (before != null && state != before) geofences.onPermissionChanged()
         }
     }
 
@@ -261,7 +261,7 @@ class TaskEditViewModel @Inject constructor(
         viewModelScope.launch {
             val state = readPermission()
             permission.value = state
-            if (state != LocationPermissionState.NONE) launch(Dispatchers.IO) { geofences.syncNow() }
+            geofences.onPermissionChanged()
         }
         if (thenLocate) useCurrentLocation()
     }
@@ -311,10 +311,20 @@ class TaskEditViewModel @Inject constructor(
             if (isNew) {
                 // The draft doesn't carry the place; the form puts its five fields on the new task.
                 val task = current.applyPlaceTo(draft.toNewTask(validation, now))
-                // Opened from an AI card's Edit: still the AI's task, with the sentence it came from.
-                val id = repository.add(route.sourceText?.let { task.copy(source = TaskSource.AI, sourceText = it) } ?: task)
-                // The Chat card that opened the form says "Saved from the form." itself.
-                if (route.aiCard == null) messages.showUndo(ADDED) { repository.deleteIfUntouched(id) }
+                val suggestionId = route.suggestionId
+                val sourced = when {
+                    // Opened from a "Wingman noticed" card's Edit: still the suggestion's task, with the text it was in.
+                    suggestionId != null -> task.copy(source = TaskSource.SUGGESTION, sourceText = route.sourceText)
+                    // Opened from an AI card's Edit: still the AI's task, with the sentence it came from.
+                    route.sourceText != null -> task.copy(source = TaskSource.AI, sourceText = route.sourceText)
+                    else -> task
+                }
+                val id = repository.add(sourced)
+                when {
+                    suggestionId != null -> claimSuggestion(suggestionId, id)
+                    // The Chat card that opened the form says "Saved from the form." itself.
+                    route.aiCard == null -> messages.showUndo(ADDED) { repository.deleteIfUntouched(id) }
+                }
                 _results.send(TaskEditResult.SAVED)
                 return@launch
             }
@@ -345,6 +355,19 @@ class TaskEditViewModel @Inject constructor(
                     missing.value = true
                 }
             }
+        }
+    }
+
+    /**
+     * The form saved a "Wingman noticed" card as task [taskId]: claim the card. If it was added (Add tapped on Home
+     * meanwhile) or dismissed while the form was open, this task is a second copy: it goes again, and we say so.
+     */
+    private suspend fun claimSuggestion(suggestionId: Long, taskId: Long) {
+        if (suggestions.markAdded(suggestionId, taskId)) {
+            messages.showUndo(ADDED_SUGGESTION) { suggestions.undoAccept(suggestionId, taskId) }
+        } else {
+            repository.deleteIfUntouched(taskId)
+            messages.show(ALREADY_ADDED)
         }
     }
 
@@ -391,5 +414,7 @@ class TaskEditViewModel @Inject constructor(
         const val FORM_KEY = "task_form"
         const val ADDED = "Added. I'll keep an eye on it."
         const val SAVED = "Saved."
+        const val ADDED_SUGGESTION = "Added. I'll remind you."
+        const val ALREADY_ADDED = "That one was already on your list."
     }
 }

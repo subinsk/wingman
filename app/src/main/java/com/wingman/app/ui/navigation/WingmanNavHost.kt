@@ -62,6 +62,11 @@ fun WingmanNavHost(
                 onSeeAll = { navController.navigate(TaskListRoute) },
                 onAddTask = { navController.navigate(TaskEditRoute()) },
                 onAddBill = { navController.navigate(TaskEditRoute(prefill = TaskForm().withKind(TaskKind.BILL).encode())) },
+                onEditSuggestion = { edit ->
+                    navController.navigate(
+                        TaskEditRoute(prefill = edit.prefill, sourceText = edit.sourceText, suggestionId = edit.id),
+                    )
+                },
             )
         }
         composable<ChatRoute> { entry ->

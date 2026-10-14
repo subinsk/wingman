@@ -54,18 +54,20 @@ class SuggestionScanWorker @AssistedInject constructor(
         const val NAME_NOW = "suggestion-scan-now"
 
         /**
-         * Daily (KEEP), and a run now if SMS or calendar access is granted and that source wasn't scanned in the last 6
-         * hours ([shouldScanOnStart]). Called on every app start.
+         * Daily (KEEP), and a run now if SMS or calendar access is granted (and switched on) and that source wasn't
+         * scanned in the last 6 hours ([shouldScanOnStart]). Called on every app start.
          */
         fun schedule(context: Context) {
             DailyWork.enqueue(context, NAME, SuggestionScanWorker::class.java)
             val (lastSms, lastCalendar) = SuggestSettings.lastScans(context)
+            // A paused source never records a scan, so it mustn't count as due (or every start would enqueue a run).
+            val (smsOn, calendarOn) = SuggestSettings.sourcesOn(context)
             val scan = shouldScanOnStart(
                 now = System.currentTimeMillis(),
                 lastSmsScan = lastSms,
                 lastCalendarScan = lastCalendar,
-                smsGranted = SuggestPermissions.smsGranted(context),
-                calendarGranted = SuggestPermissions.calendarGranted(context),
+                smsGranted = smsOn && SuggestPermissions.smsGranted(context),
+                calendarGranted = calendarOn && SuggestPermissions.calendarGranted(context),
             )
             if (scan) runNow(context)
         }

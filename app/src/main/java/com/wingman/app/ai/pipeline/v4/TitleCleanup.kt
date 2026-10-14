@@ -13,7 +13,8 @@ import com.wingman.app.ai.pipeline.CheckLog
  * - repeats (when a repeat rule was resolved): "every day", "every Monday and Thursday", "on the 5th of every
  *   month", "every year on 12 August", daily/weekly/monthly/yearly, "har mahine 10 tarikh ko", "roz"…
  * - dates (when a date was resolved): today/tonight/tomorrow/kal/parso, "on/by/before/this/next … <date>",
- *   "14th October", "15/11", "end of month", "in 3 days"; a bare weekday or "the 5th" only at the end.
+ *   "14th October", "15/11", "end of month", "in 3 days"; a bare weekday or "the 5th" only at the end. Spelled-out
+ *   ordinals count too ("on the fifth", "third November"), but only after "the" or next to a month ("for first aid" stays).
  * - times (when a time was resolved): "at 5", "4:30 pm", "5 baje", "in the morning", "this evening".
  *
  * The result must keep at least two meaningful words; otherwise the original title stays.
@@ -22,8 +23,10 @@ object TitleCleanup : ActionCheck {
     private const val WD = """(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"""
     private const val WDS = """(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)"""
     private const val MON = """(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)"""
-    private const val ORD = """\d{1,2}(?:st|nd|rd|th)"""
-    private const val DAY_MONTH = """(?:\d{1,2}(?:st|nd|rd|th)?(?: of)? $MON(?:,? \d{4})?|$MON \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?)"""
+    /** Spelled-out day ordinals ("fifth", "twenty-first"): the model writes them into titles as the user said them. */
+    private const val ORD_WORD = """(?:(?:twenty|thirty)[- ]?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)"""
+    private const val ORD = """(?:\d{1,2}(?:st|nd|rd|th)|$ORD_WORD)"""
+    private const val DAY_MONTH = """(?:(?:\d{1,2}(?:st|nd|rd|th)?|$ORD_WORD)(?: of)? $MON(?:,? \d{4})?|$MON (?:\d{1,2}(?:st|nd|rd|th)?|$ORD_WORD)(?:,? \d{4})?)"""
     private const val PREP = """(?:on|by|before|till|until|from|for|this|next|coming)"""
     private const val PART = """(?:morning|evening|afternoon|night)"""
 
@@ -48,8 +51,11 @@ object TitleCleanup : ActionCheck {
         rx("""\b(?:$PREP )?(?:the )?$DAY_MONTH\b"""),
         rx("""\b(?:$PREP )?\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"""),
         rx("""\bin (?:\d+|a|an|one|two|three) (?:days?|weeks?)\b"""),
-        rx("""\b$PREP (?:the )?(?:$WD|$ORD)\b"""),
-        rx("""\s(?:the )?(?:$WD|$ORD)\s*$"""),
+        rx("""\b$PREP (?:the )?(?:$WD|\d{1,2}(?:st|nd|rd|th))\b"""),
+        rx("""\b$PREP the $ORD_WORD\b"""), // "on the fifth", but not "for first aid"
+        // A bare weekday or "the 5th" at the end; a bare ordinal word only after "the" ("wait a second" stays).
+        rx("""\s(?:the )?(?:$WD|\d{1,2}(?:st|nd|rd|th))\s*$"""),
+        rx("""\sthe $ORD_WORD\s*$"""),
     )
     private val TIME = listOf(
         rx("""\b(?:at|@|by) ?\d{1,2}(?:[:.]\d{2})? ?(?:am|pm|a\.m\.|p\.m\.|baje|o'?clock)?(?![\w/])"""),

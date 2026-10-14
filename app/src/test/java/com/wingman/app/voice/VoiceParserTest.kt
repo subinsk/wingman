@@ -176,6 +176,10 @@ class VoiceParserTest {
             "", "  \n ", "[silence]", "(no speech)", "<inaudible>", "Silence.", "No audio", "Nothing.", "The audio is silent.",
             "NO_SPEECH", "no_speech", "None", "Okay, I'm ready.", "OK, I'm listening.", "I'm ready!", "Sure, go ahead.",
             "Please provide the audio.", "\"NO_SPEECH\"",
+            // B3: more chatter seen (or likely) for a silent clip.
+            "Okay, I'm ready to transcribe.", "I am listening.", "Alright, I'm ready when you are!", "Ready.",
+            "Please share the audio file.", "Upload the audio clip.", "No words were spoken.",
+            "There was no speech in the recording.", "none", "NONE.",
         )) {
             assertNull("\"$reply\"", cleanTranscript(reply))
         }
@@ -194,6 +198,8 @@ class VoiceParserTest {
     fun `cleanTranscript keeps sentences that merely contain those words`() {
         assertEquals("I'm ready to pay rent", cleanTranscript("I'm ready to pay rent"))
         assertEquals("None of the bills are paid", cleanTranscript("None of the bills are paid"))
+        assertEquals("Ready the car for the trip", cleanTranscript("Ready the car for the trip"))
+        assertEquals("Send the audio file to Ravi", cleanTranscript("Send the audio file to Ravi"))
     }
 
     @Test

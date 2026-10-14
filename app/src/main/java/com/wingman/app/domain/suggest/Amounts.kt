@@ -2,22 +2,32 @@ package com.wingman.app.domain.suggest
 
 private val I = setOf(RegexOption.IGNORE_CASE)
 
-/** "Rs 499", "Rs.1,240.00", "INR 499", "₹ 499/-". Not the "rs" of "hrs". */
-private val AMOUNT = Regex("""(?:(?<![a-z])(?:rs|inr)\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?:\s*/-)?""", I)
+/**
+ * "Rs 499", "Rs.1,240.00", "INR 499", "₹ 499/-". Not the "rs" of "hrs". Group 1 or 2: a minus sign ("Total due:
+ * -Rs 500", "Rs -500"); a hyphen used as a separator ("Amt Due-Rs 500", "Due :- Rs 500", "18 Oct - Rs 500") is not
+ * one. Group 3: the digits.
+ */
+private val AMOUNT = Regex(
+    """(?:(?<![a-z0-9:])(-)(?=(?:rs|inr|₹)))?(?:(?<![a-z])(?:rs|inr)\.?|₹)\s*(?:(-)(?=\d))?([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?:\s*/-)?""",
+    I,
+)
 
 /** The words right before an amount that make it the amount to pay: "bill of", "Total Amount Due:", "EMI of". */
 private val DUE_BEFORE = Regex(
     """(?:(?:(?:total|min(?:imum)?\.?|net)\s+)?(?:(?:amount|amt)\s+)?(?:due|payable|outstanding)""" +
         """|(?:total\s+)?(?:bill|premium|emi|instal+ment|dues?)(?:\s+(?:amount|amt|value))?""" +
-        """|(?:amount|amt)\s+to\s+be\s+paid|(?:total\s+)?(?:amount|amt)|pay(?:able)?|total)(?:\s+(?:of|is|for))?\s*[:\-=]?\s*$""",
+        """|(?:amount|amt)\s+to\s+be\s+paid|(?:total\s+)?(?:amount|amt)|pay(?:able)?|total)(?:\s+(?:of|is|for))?\s*(?::-|[:\-=])?\s*$""",
     I,
 )
 
 /** "Rs 499 is due", "Rs 499/- payable". */
 private val DUE_AFTER = Regex("""^\s*(?:is|are|was)?\s*(?:now\s+)?(?:due|payable|outstanding)\b""", I)
 
-/** "Rs 500.00 Cr": a credit balance, nothing to pay. */
-private val CREDIT_AFTER = Regex("""^\s*(?:/-)?\s*(?:\(?cr\b\)?|credit\b)""", I)
+/** "Rs 500.00 Cr", "Rs 500 (credit)": a credit balance, nothing to pay. Not "Rs 5,000 credit card bill". */
+private val CREDIT_AFTER = Regex("""^\s*(?:/-)?\s*\(?\s*(?:cr\b|credit\b(?!\s*(?:card|limit)))""", I)
+
+/** "Your account has a credit balance of Rs 200": nothing to pay. Not a card's "available credit balance". */
+private val CREDIT_BALANCE = Regex("""(?<!available\s)(?<!avl\s)(?<!avbl\s)\bcredit\s+bal(?:ance)?\b""", I)
 
 /** The amount due as shown ([display]), and whether it says nothing is due ([nothingDue]: ₹0, or a credit "Cr"). */
 internal data class DueAmount(val display: String, val nothingDue: Boolean = false)
@@ -49,13 +59,17 @@ internal object Amounts {
                 else -> 0
             }
             if (score > 0 && (best == null || score > best.first)) {
-                val digits = m.groupValues[1]
+                val digits = m.groupValues[3]
                 val zero = digits.none { it in '1'..'9' }
-                best = score to DueAmount(display(digits), nothingDue = zero || CREDIT_AFTER.containsMatchIn(after))
+                val negative = m.groupValues[1].isNotEmpty() || m.groupValues[2].isNotEmpty()
+                best = score to DueAmount(display(digits), nothingDue = zero || negative || CREDIT_AFTER.containsMatchIn(after))
             }
         }
         return best?.second
     }
+
+    /** Whether [text] says the account is in credit ("credit balance of Rs 200"): with no due amount, nothing to pay. */
+    fun saysCreditBalance(text: String): Boolean = CREDIT_BALANCE.containsMatchIn(text)
 
     /** "₹1,240" from "1,240.00": the digits as written, without a ".00" tail. */
     fun display(digits: String): String {

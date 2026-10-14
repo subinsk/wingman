@@ -71,7 +71,9 @@ class SmsScanner @Inject constructor(
         if (!canRead() || !settings.smsOn.value) return@withContext 0
         val now = clock.millis()
         val since = now - Duration.ofDays(days.toLong()).toMillis()
-        val rows = runCatching { query(since) }.onFailure { Log.w(TAG, "Couldn't read the SMS inbox", it) }.getOrDefault(emptyList())
+        // A failed read doesn't count as a scan (lastSmsScanAt stays), so the next one covers these days again.
+        val rows = runCatching { query(since) }.onFailure { Log.w(TAG, "Couldn't read the SMS inbox", it) }
+            .getOrNull() ?: return@withContext 0
         var added = 0
         for (row in rows) {
             val result = runCatching { ingest.fromSms(row.address, row.body, row.dateSent, row.date) }

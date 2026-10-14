@@ -51,4 +51,26 @@ class StopLatchTest {
         assertFalse(latch.begin(now = 600))
         assertFalse(latch.stopRequested)
     }
+
+    @Test
+    fun `a stop while the mic is still opening ends the recording at its first poll`() {
+        val latch = StopLatch()
+        assertFalse(latch.begin(now = 0)) // record() got going, the mic isn't open yet
+        latch.request(now = 40)
+        assertTrue(latch.stopRequested) // the capture loop stops at once instead of running to the max length
+    }
+
+    @Test
+    fun `a stop exactly at the window's edge is still kept`() {
+        val latch = StopLatch()
+        latch.request(now = 5_000)
+        assertTrue(latch.begin(now = 5_000 + StopLatch.PRESTART_WINDOW_MS))
+    }
+
+    @Test
+    fun `a stop timestamped after begin (clock read earlier) isn't taken as a prestart stop`() {
+        val latch = StopLatch()
+        latch.request(now = 2_000)
+        assertFalse(latch.begin(now = 1_999))
+    }
 }

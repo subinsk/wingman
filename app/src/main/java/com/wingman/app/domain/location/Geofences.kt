@@ -121,3 +121,28 @@ fun locationReminderCopy(task: Task, trigger: LocationTrigger): LocationCopy {
         )
     }
 }
+
+/**
+ * Whether a task write needs a geofence sync. [saved] is the task as saved, or null for a delete (or "everything
+ * changed"): a delete always syncs, even when the registered set doesn't list the task yet, because an Undo right
+ * after an add can run before the add's own sync registered the fence. A saved task matters when it has a place, or
+ * had one ([registeredIds] still lists its fence). Decided under the sync lock, so it sees the sync before it.
+ */
+fun fenceChangeMatters(saved: Task?, registeredIds: Set<String>): Boolean =
+    saved == null || saved.hasLocation || FenceSpec.requestIdFor(saved.id) in registeredIds
+
+/**
+ * Process start: force a full re-add (remove everything by PendingIntent, add the set again) only when the fences may
+ * have been wiped ([sentinelGone]: our PendingIntent is gone, as after a reboot or force-stop) **and** Wingman thinks
+ * some are registered ([knownRegistered]); otherwise a plain sync adds whatever is missing. Cold starts from alarms,
+ * receivers and notification buttons are frequent and mustn't re-add every fence each time.
+ */
+fun forceFenceSyncOnStart(sentinelGone: Boolean, knownRegistered: Boolean): Boolean = sentinelGone && knownRegistered
+
+/**
+ * Whether a location ping (a fence that fired and was shown at [now]) writes to the task. Only an elapsed snooze is
+ * ended (the task goes back to ACTIVE). Otherwise nothing is written: the ping is **not** the task's `lastRemindedAt`,
+ * so a due-time reminder an hour later still fires (the ping's cooldown lives elsewhere).
+ */
+fun locationPingEndsSnooze(task: Task, now: Long): Boolean =
+    task.status == TaskStatus.SNOOZED && (task.snoozedUntil ?: 0L) <= now

@@ -32,8 +32,9 @@ import com.wingman.app.data.TaskChangeListener
 import com.wingman.app.data.db.MemoryDao
 import com.wingman.app.data.toDomain
 import com.wingman.app.domain.LocationTrigger
-import com.wingman.app.domain.hasLocation
 import com.wingman.app.domain.location.FenceSpec
+import com.wingman.app.domain.location.fenceChangeMatters
+import com.wingman.app.domain.location.forceFenceSyncOnStart
 import com.wingman.app.domain.location.planFenceSync
 import com.wingman.app.domain.location.selectFences
 import dagger.Binds
@@ -118,21 +119,18 @@ class GeofenceManager @Inject constructor(
     override suspend fun onTaskChanged(change: TaskChange) {
         scope.launch {
             run(force = false) { registered ->
-                when (change) {
-                    is TaskChange.Saved -> change.task.hasLocation || FenceSpec.requestIdFor(change.task.id) in registered
-                    is TaskChange.Deleted, TaskChange.All -> true
-                }
+                fenceChangeMatters((change as? TaskChange.Saved)?.task, registered.keys)
             }
         }
     }
 
     /**
      * Process start: a forced re-sync when the fences may have been wiped (the PendingIntent sentinel is gone, as after
-     * a reboot or force-stop, like the reminders' sentinel), else a plain sync. Off the main thread.
+     * a reboot or force-stop, like the reminders' sentinel) and some were registered ([forceFenceSyncOnStart]), else a
+     * plain sync. Everything, the sentinel check included, runs off the main thread.
      */
     fun onAppStart() {
-        val missing = fencesMayBeMissing()
-        scope.launch { run(force = missing) }
+        scope.launch { run(force = forceFenceSyncOnStart(fencesMayBeMissing(), registered().isNotEmpty())) }
     }
 
     /**

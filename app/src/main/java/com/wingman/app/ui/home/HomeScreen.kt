@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,6 +111,7 @@ import com.wingman.app.ui.theme.SoftViolet
 import com.wingman.app.ui.theme.Sunny
 import com.wingman.app.ui.theme.Violet
 import com.wingman.app.ui.theme.VioletPressed
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -122,8 +124,11 @@ fun HomeScreen(
     onSeeAll: () -> Unit,
     onAddTask: () -> Unit,
     onAddBill: () -> Unit,
+    /** A "Wingman noticed" card's Edit: the task form, prefilled, which claims the card when saved. */
+    onEditSuggestion: (SuggestionEdit) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
+    val scope = rememberCoroutineScope()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val modelStatus by viewModel.modelStatus.collectAsStateWithLifecycle()
     val noticed by viewModel.noticed.collectAsStateWithLifecycle()
@@ -246,6 +251,7 @@ fun HomeScreen(
                         onToggle = { id -> expandedNotice = if (expandedNotice == id) null else id },
                         onAdd = { viewModel.addSuggestion(it.id) },
                         onDismiss = { viewModel.dismissSuggestion(it.id) },
+                        onEdit = { row -> scope.launch { viewModel.suggestionEdit(row.id)?.let(onEditSuggestion) } },
                         entrance = { index -> Modifier.staggeredEntrance(entrance, index) },
                     )
                 }
@@ -574,6 +580,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.noticedSection(
     onToggle: (Long) -> Unit,
     onAdd: (NoticedRowUi) -> Unit,
     onDismiss: (NoticedRowUi) -> Unit,
+    onEdit: (NoticedRowUi) -> Unit,
     entrance: (Int) -> Modifier,
 ) {
     item(key = "noticed-top") {
@@ -616,6 +623,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.noticedSection(
                 onToggle = { onToggle(row.id) },
                 onAdd = { onAdd(row) },
                 onDismiss = { onDismiss(row) },
+                onEdit = { onEdit(row) },
             )
         }
     }
@@ -686,12 +694,31 @@ private fun UpNextRow(task: TaskRowUi, completing: Boolean, onComplete: () -> Un
                 color = if (task.label.isOverdue) Overdue else Muted,
             )
         }
+        // "At DMart · when you arrive" under the title, for a location reminder (v3).
+        val place = @Composable {
+            task.place?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                    maxLines = if (large) 4 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         // With very large text the date goes under the title instead of squeezing it.
         if (large) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 title(Modifier)
+                place()
                 label()
             }
+        } else if (task.place != null) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                title(Modifier)
+                place()
+            }
+            label()
         } else {
             title(Modifier.weight(1f))
             label()

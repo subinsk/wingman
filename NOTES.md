@@ -423,6 +423,15 @@ with `D:\wingman-dev\ai\venv`). For a new version (v5), freeze it, copy the file
   id as `15`, where the Python showed the model's `15.0`.
 - The brief said "the 14-day calendar"; the frozen v2 prompt uses today plus the next 7 days (14 days was v1).
 
+**v4.1 (what the app ships, `PipelineConfig.V41`)** = v4 plus two Kotlin-only rules on top of the frozen
+Python (so the parity tests above still run against `V4`): **W1** `NumberWords.digitize` (spelled-out ordinals
+in date context → "5th", "pehli tarikh" → "1 tarikh", cardinals before baje/o'clock/am/pm or after "at" → digits)
+and **T1** `TitleCleanup` (date, time and repeat phrases the resolver found come out of the title; never below two
+meaningful words). 15 Oct (B1): T1 also strips spelled-out ordinals, but only after "the" ("on the fifth", "the
+twelfth" at the end) or next to a month ("third November"), so "first aid" or "wait a second" stay. `V41RulesTest`
+covers both rules; no recorded title in the parity runs changes (asserted), and no Parity/Golden expectation
+changed.
+
 **For the Android side** (from the README): greedy sampler `topK = 1, topP = 1.0, temperature = 0, seed = 1`;
 thinking off (`enable_thinking = false`); `maxOutputToken = 256`; free-form JSON (not constrained); one fresh
 conversation per message with the system prompt prefilled; cap the task list at about 40, nearest due first;
@@ -734,7 +743,12 @@ show the confirmation card for every action.
   tile (mail, SMS, bell, calendar), the title, "From Gmail · Airtel · Due Sun 18 Oct · ₹499" (`toNoticedRow`,
   tested), tap to show the source text, **Add** (`accept`, "Added. I'll remind you." + Undo → `undoAccept`) and a
   dismiss (✕, "Okay, I'll leave that one." + Undo → `undoDismiss`), both in `AppScope`. A count badge on the header.
-  Not done: the checklist's optional **Edit** (form prefilled from `toTask`, then `markAdded`).
+  Expanded, a row also offers **Edit before adding**: the task form prefilled from `toTask` (`TaskEditRoute
+  .suggestionId`, the task keeps source SUGGESTION and the snippet). Saving calls `markAdded`; **false** (Add was
+  tapped meanwhile, or it was dismissed) deletes the form's copy with `deleteIfUntouched` and says "That one was
+  already on your list."; true says "Added. I'll remind you." with Undo (`undoAccept`). Home's Up next rows show
+  the place line too. A location permission change seen by the form (a grant, or a revoke found on resume) calls
+  `GeofenceManager.onPermissionChanged()` (a forced re-sync through WorkManager).
 - **Chat memory** (v3): `ChatController` takes a `MemoryHook` (`MemoryAnswerer` in the app). A history question
   ("when did I last pay electricity?") skips the model, gets the answerer's text (or "I can't find that in what
   you've ticked off so far…"), and is logged as `answered:memory`. It works without a model: a route message that's a
@@ -943,6 +957,28 @@ screen was changed; the **UI integration checklist** at the end of this section 
    show." 
 8. **Debug screen (optional):** show `EngineStats.audio` ("Voice: on/off"), a "Post morning brief now" button
    (`MorningBriefWorker.runNow(context)`), and a "Record and transcribe" test.
+
+### v2 backend follow-ups (review items B2–B8, B21)
+- **B2/B3/B4 (voice):** the audit found the silence check, the prompt lines and the a.m./p.m. clean-up already
+  in. The no-speech filter now also drops "I am listening", "Okay, I'm ready to transcribe", "…ready when you
+  are", a bare "Ready", "(Please) share/upload the audio file/clip", "No words were spoken" and "There was no
+  speech in the recording" (whole reply only, so "Ready the car for the trip" still goes through). E2B for voice
+  while E4B parses text: not done, for the reason given under Voice model above (an unload/reload per clip).
+- **B5 (brief):** the day skipped by switching on (or moving the time) after today's time is now stored on its
+  own (`skipped_on`, `BriefSettings.skippedOn()`), not as `last_posted_on`, and every change replaces it.
+  `nextBriefAt` / `briefDelivery` take it as `skippedOn` (default null). So: switched on at 08:30 for 08:00 → no
+  brief until tomorrow, even after a catch-up re-arm; then moved to 10:00 at 09:30 → today's brief goes out at
+  10:00 (before, the stored "posted today" ate it). A brief that really went out today is still never sent twice.
+- **B6 (restore read):** the peek-then-read with the 8 MB cap moved to pure `backup/BackupRead.kt`
+  (`readBackupBytes`, unit tested with counting and endless streams). An out-of-memory while decrypting or
+  parsing (after the read) is now `TooLarge` too, instead of escaping as an `Error`.
+- **B7:** `RestorePlan.unlinkSuggestions` (replace only) drives the unlink, which now runs *before* the delete in
+  the same transaction, so no suggestion points at a deleted task at any moment (safe even if a foreign key is
+  added to `suggestions.taskId` later).
+- **B8:** `StopLatch` was wired in already; its methods are now `@Synchronized` (a tap between `begin`'s check
+  and its reset could be lost).
+- **B21:** already in (`source = "MANUAL"` + `sourceDetail = "SUGGESTION"`, restore prefers a known
+  `sourceDetail`; files without it read as before), covered by `BackupLocationTest`.
 
 ## v3 (backend; no photo features; the UI is wired separately)
 
@@ -1216,6 +1252,23 @@ screen was changed; the **UI integration checklist** at the end of this section 
   as manual, instead of rejecting the file; this app restores the detail.
 - The debug receiver is capped at 9 s (the broadcast limit).
 
+**v3 backend follow-ups (B9–B22, after the review fixes above)**
+- The pure decisions now live in `domain/` and are unit tested:
+  - `fenceChangeMatters` (a delete always syncs; a saved task syncs if it has a place or had a fence),
+  - `forceFenceSyncOnStart` (force only when the PendingIntent sentinel is gone **and** prefs list registered fences;
+    otherwise a plain sync adds what's missing, so alarm/receiver cold starts don't re-add every fence),
+  - `locationPingEndsSnooze` (a ping writes nothing unless it ends an elapsed snooze),
+  - `batchFailedEntirely` (index: only a whole failed batch of two or more stops the run).
+- `SuggestionRepository` takes a small `InboxTasks` interface (the `@Inject` constructor still takes
+  `TaskRepository`), so the inbox is tested against an in-memory DAO (`SuggestionRepositoryTest`). Its logging can't
+  fail an offer. `pruneCutoffs` / `dedupeSince` hold the 14-day undated and 45-day dated windows.
+- Calendar: `SuggestionIngest.syncCalendar(events, from, to)` forgets moved or deleted NEW instances, then offers;
+  `CalendarScanner` calls it.
+- Start-up scan: a source switched off in Settings no longer counts as due (it never records a scan, so every start
+  queued a run). A failed SMS inbox read doesn't advance `lastSmsScanAt`.
+- Debug receiver: 8 s cap; `scan`, `geosync` and `index` only enqueue their workers (results under the tags
+  `Suggestions`, `Geofences`, `Embedding`). `scan` now covers SMS since the last scan, not a fixed 30 days.
+
 ### v3 UI integration checklist (for the UI integrator)
 
 1. **"Wingman noticed" on Home** (the mockup's hidden section). Collect `SuggestionRepository.observeNew()`.
@@ -1270,6 +1323,24 @@ screen was changed; the **UI integration checklist** at the end of this section 
 6. **Debug screen** (optional): a "v3" block with the counts, a "Scan now" button (`SuggestionScanWorker.runNow`),
    "Index now" (`EmbeddingIndexer.indexNow()`) and "Re-register geofences" (`GeofenceManager.reRegisterAll()`), or
    keep using `V3DebugReceiver` from adb.
+
+**Extractor fixes B23–B29 (2026-10-15).** B23, B24, B26 and B28 were already in the code from the WIP commit (year
+window, past-tense anchors, `NOT_TIME`, no 2-digit year after ". ", 24/7, kind + day + amount fingerprint). The audit
+found these gaps, now fixed in `domain/suggest`:
+- **B25** `Filters.CONDITIONAL` also strips "avoid …" (without "to"), "in case of …", "if/unless … bounce(s) /
+  dishonoured / returned" and "failing which / otherwise / else …". So "Pay by 05 Nov failing which the EMI may
+  bounce" is no longer rejected as a bounced payment.
+- **B27 negative amounts:** "Total due: -Rs 500" and "Rs -500" mean nothing is due. A hyphen used as a separator
+  isn't a minus ("Amt Due-Rs 1,234", "Amount Due :- Rs 1,234"); `DUE_BEFORE` now also accepts ":-" before the amount.
+- **B27 credit wording:** "Rs 500 (credit)" counts as a credit. "Rs 5,000 credit card…" and "credit limit" no longer do.
+- **B27 credit balance:** "credit balance" with no due amount → Reject (`Amounts.saysCreditBalance`, checked in
+  `payment()`). It doesn't count after "available"/"avl", and a positive amount due still wins.
+- **B29** "OTP/PIN is confidential …" is also a safety footer. A footer is kept for the OTP check only when it holds a
+  code next to the word ("OTP 482913", "share 482913", "482913 is …"). A helpline number in the footer ("call 1860 267
+  6161") no longer makes a bill reminder an OTP.
+- New tests: `SuggestionExtractorFixesTest` (14 methods, exact text → date/amount/reject per item, including the four
+  required B24 phrases and an SMS-vs-app fingerprint check). No existing test expectation changed, and
+  `SuggestionKeysTest` still holds: it covers `candidateKey`, not `fingerprint`.
 
 ## v4 Gmail sync (backend; the UI is wired separately)
 

@@ -27,7 +27,9 @@ data object TaskListRoute
  * - [title] prefills the title (the AI fallback opens the form with the raw sentence);
  * - [prefill] is a whole form ([com.wingman.app.ui.tasks.TaskForm.encode]): the AI card's Edit, "Add a bill";
  * - [sourceText] marks the saved task as made by the AI from that sentence;
- * - [aiCard] is the Chat card that opened the form, told when the form is saved.
+ * - [aiCard] is the Chat card that opened the form, told when the form is saved;
+ * - [suggestionId] is the "Wingman noticed" card whose Edit opened the form (v3): saving claims it, and [sourceText]
+ *   is then the text it was noticed in (the task's source stays SUGGESTION, not AI).
  */
 @Serializable
 data class TaskEditRoute(
@@ -36,6 +38,7 @@ data class TaskEditRoute(
     val prefill: String? = null,
     val sourceText: String? = null,
     val aiCard: Long? = null,
+    val suggestionId: Long? = null,
 ) {
     companion object {
         const val NEW_TASK = 0L

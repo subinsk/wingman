@@ -99,10 +99,6 @@ class ReminderScheduler @Inject constructor(
     }
 
     /**
-     * True when the sentinel alarm is gone, which happens when the system wiped this app's alarms (force-stop,
-     * reboot) and nothing has re-armed them yet. App start only does a full reschedule then.
-     */
-    /**
      * Before a backup *replaces* every task (ids are reused for different tasks): drops what's keyed by task id, so
      * nothing of an old task sticks to a new one with the same id. Shown reminders go (their buttons would act on
      * the new task) and so do remembered catch-up times. Old alarms are re-armed or dropped as stale by the
@@ -117,6 +113,10 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
+    /**
+     * True when the sentinel alarm is gone, which happens when the system wiped this app's alarms (force-stop,
+     * reboot) and nothing has re-armed them yet. App start only does a full reschedule then.
+     */
     fun alarmsMayBeMissing(): Boolean = ReminderIntents.existingSentinel(context) == null
 
     private fun plan(task: Task): List<PlannedReminder> {

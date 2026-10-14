@@ -11,15 +11,22 @@ private val OTP = Regex(
 )
 
 /**
- * Safety footers ("Never share your OTP with anyone", "HDFC Bank never asks for your PIN") mention OTPs without
- * being one. Taken out before the OTP check, unless the phrase itself holds a code ("Do not share OTP 4455").
+ * Safety footers ("Never share your OTP with anyone", "HDFC Bank never asks for your PIN", "OTP is confidential")
+ * mention OTPs without being one. Taken out before the OTP check, unless the phrase itself holds a code ("Do not
+ * share OTP 4455"). A helpline number in the footer ("…, call 1860 267 6161") is not a code.
  */
 private val SAFETY_FOOTER = Regex(
     """\b(?:never|do\s+not|don'?t|pls\s+do\s+not|please\s+do\s+not)\s+(?:ever\s+)?(?:share|disclose|reveal|give|tell)\b[^.!]{0,80}""" +
-        """|\b(?:never|will\s+never|does\s+not|doesn'?t|do\s+not)\s+(?:asks?|calls?)\b[^.!]{0,80}""",
+        """|\b(?:never|will\s+never|does\s+not|doesn'?t|do\s+not)\s+(?:asks?|calls?)\b[^.!]{0,80}""" +
+        """|\b(?:your\s+)?(?:otps?|pin|password)\s+(?:is|are)\s+(?:strictly\s+)?(?:confidential|secret|private)\b[^.!]{0,80}""",
     I,
 )
-private val CODE_DIGITS = Regex("""\b\d{4,8}\b""")
+
+/** A code inside a footer: "OTP 482913", "code: 4455", "share 482913 with anyone", "482913 is your OTP". */
+private val FOOTER_CODE = Regex(
+    """\b(?:otp|code|pin|password|passcode)\s*(?:is\s*)?[:\-#]?\s*\d{4,8}\b|\b(?:share|disclose|reveal|give|tell)\s+\d{4,8}\b|\b\d{4,8}\s+(?:is|as)\b""",
+    I,
+)
 
 private val PROMO = Regex(
     """cash\s?back|\d\s*%\s*(?:off|cash|disc|extra|instant|back|savings?)|\b(?:up\s?to|flat)\s+\d+\s*%|\bdiscounts?\b|""" +
@@ -65,10 +72,13 @@ private val DUE_WORDING = Regex("""\bdue\b|\bpayable\b|\bpay\s+(?:by|before)\b|\
 
 /**
  * Conditions and warnings about what might happen ("maintain balance to avoid bounce charges", "if payment is not
- * received by 18 Oct"): taken out before the check, since they describe no payment that happened.
+ * received by 18 Oct", "in case of cheque bounce", "failing which the EMI may bounce"): taken out before the check,
+ * since they describe no payment that happened.
  */
 private val CONDITIONAL = Regex(
-    """\bto\s+avoid\b[^.!]{0,60}|\b(?:if|in\s+case)\b[^.!]{0,60}?\bnot\b[^.!]{0,60}|\bin\s+case\s+of\s+non[- ]?payment\b[^.!]{0,60}""",
+    """\b(?:to\s+)?avoid\b[^.!]{0,60}""" +
+        """|\b(?:if|in\s+case|unless)\b[^.!]{0,60}?\b(?:not|bounces?|dishono(?:u)?r(?:ed|s)?|returned)\b[^.!]{0,60}""" +
+        """|\bin\s+case\s+of\b[^.!]{0,60}|\b(?:failing\s+which|otherwise|else)\b[^.!]{0,60}""",
     I,
 )
 
@@ -81,7 +91,7 @@ private val DELIVERY = Regex(
 internal object Filters {
     /** An OTP or other login code, safety footers aside. */
     fun isOtp(text: String): Boolean {
-        val cleaned = SAFETY_FOOTER.replace(text) { if (CODE_DIGITS.containsMatchIn(it.value)) it.value else " " }
+        val cleaned = SAFETY_FOOTER.replace(text) { if (FOOTER_CODE.containsMatchIn(it.value)) it.value else " " }
         return OTP.containsMatchIn(cleaned)
     }
 

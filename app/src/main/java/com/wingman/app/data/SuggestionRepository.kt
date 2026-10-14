@@ -3,6 +3,7 @@ package com.wingman.app.data
 import android.util.Log
 import com.wingman.app.data.db.SuggestionDao
 import com.wingman.app.data.db.SuggestionEntity
+import com.wingman.app.domain.Task
 import com.wingman.app.domain.suggest.Candidate
 import com.wingman.app.domain.suggest.Suggestion
 import com.wingman.app.domain.suggest.SuggestionSource
@@ -37,11 +38,14 @@ enum class OfferResult { ADDED, SEEN_BEFORE, SAME_AS_ANOTHER, ALREADY_A_TASK, PA
  * the widget, geofences and the search index follow as for any other task.
  */
 @Singleton
-class SuggestionRepository @Inject constructor(
+class SuggestionRepository internal constructor(
     private val dao: SuggestionDao,
-    private val tasks: TaskRepository,
+    private val tasks: InboxTasks,
     private val clock: Clock,
 ) {
+    @Inject
+    constructor(dao: SuggestionDao, tasks: TaskRepository, clock: Clock) : this(dao, TaskRepositoryInbox(tasks), clock)
+
     /** Offers are checked and inserted one at a time (the listener, the SMS receiver and a scan can overlap). */
     private val offerLock = Mutex()
 
@@ -72,11 +76,10 @@ class SuggestionRepository @Inject constructor(
         if (dao.hasKey(sourceKey)) return@withLock OfferResult.SEEN_BEFORE
         val fingerprint = candidate.fingerprint(zone)
         // An undated nudge ("LIC premium due") repeats every cycle: only dedupe it over a shorter window.
-        val window = if (candidate.dueAt == null) UNDATED_DAYS else DEDUPE_DAYS
-        if (dao.hasFingerprint(fingerprint, now.minus(Duration.ofDays(window)).toEpochMilli())) {
+        if (dao.hasFingerprint(fingerprint, dedupeSince(candidate.dueAt, now.toEpochMilli()))) {
             return@withLock OfferResult.SAME_AS_ANOTHER
         }
-        val open = tasks.observeOpenTasks().first()
+        val open = tasks.openTasks()
         val title = candidate.title.normalized()
         val day = candidate.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
         val duplicate = open.any { task ->
@@ -103,7 +106,7 @@ class SuggestionRepository @Inject constructor(
             ),
         )
         if (id > 0) {
-            Log.i(TAG, "Suggestion $id from $source: ${candidate.title}")
+            log("Suggestion $id from $source: ${candidate.title}")
             OfferResult.ADDED
         } else {
             OfferResult.SEEN_BEFORE
@@ -123,7 +126,7 @@ class SuggestionRepository @Inject constructor(
             tasks.add(suggestion.toTask(clock.instant()))
         } catch (e: Throwable) {
             withContext(NonCancellable) { dao.reopen(id) }
-            if (e !is CancellationException) Log.w(TAG, "Adding suggestion $id failed", e)
+            if (e !is CancellationException) log("Adding suggestion $id failed: $e")
             throw e
         }
         dao.setTask(id, taskId)
@@ -161,11 +164,10 @@ class SuggestionRepository @Inject constructor(
      * (longer than any rescan window, so a dismissed SMS can't come back). Undated NEW ones go after [UNDATED_DAYS].
      */
     suspend fun prune(zone: ZoneId = ZoneId.systemDefault()) {
-        val now = clock.instant()
-        val startOfToday = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-        dao.deleteExpired(startOfToday)
-        dao.deleteStaleUndated(now.minus(Duration.ofDays(UNDATED_DAYS)).toEpochMilli())
-        dao.pruneHistory(now.minus(Duration.ofDays(HISTORY_DAYS)).toEpochMilli())
+        val cutoffs = pruneCutoffs(clock.instant(), zone)
+        dao.deleteExpired(cutoffs.expiredBefore)
+        dao.deleteStaleUndated(cutoffs.undatedBefore)
+        dao.pruneHistory(cutoffs.historyBefore)
     }
 
     /** Debug: the latest rows of any status. */
@@ -181,7 +183,29 @@ class SuggestionRepository @Inject constructor(
 
     private fun String.normalized() = lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
 
+    /** Logging must never fail an offer or an Add (and plain JVM tests have no android.util.Log). */
+    private fun log(message: String) {
+        runCatching { Log.i(TAG, message) }
+    }
+
+    /** [prune]'s three cut-offs, epoch millis. */
+    data class PruneCutoffs(val expiredBefore: Long, val undatedBefore: Long, val historyBefore: Long)
+
     companion object {
+        /**
+         * NEW dated suggestions due before the start of today (local) go; NEW undated ones first seen more than
+         * [UNDATED_DAYS] ago go (they'd block next cycle's nudge); finished history goes after [HISTORY_DAYS].
+         */
+        fun pruneCutoffs(now: Instant, zone: ZoneId): PruneCutoffs = PruneCutoffs(
+            expiredBefore = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli(),
+            undatedBefore = now.minus(Duration.ofDays(UNDATED_DAYS)).toEpochMilli(),
+            historyBefore = now.minus(Duration.ofDays(HISTORY_DAYS)).toEpochMilli(),
+        )
+
+        /** How far back the fingerprint dedupe looks: [UNDATED_DAYS] for an undated candidate, else [DEDUPE_DAYS]. */
+        fun dedupeSince(dueAt: Long?, now: Long): Long =
+            now - Duration.ofDays(if (dueAt == null) UNDATED_DAYS else DEDUPE_DAYS).toMillis()
+
         private const val TAG = "Suggestions"
         const val DEDUPE_DAYS = 45L
 
@@ -209,3 +233,21 @@ fun SuggestionEntity.toDomain(): Suggestion = Suggestion(
     fingerprint = fingerprint,
     origin = origin,
 )
+
+/** What the inbox needs from the tasks: [TaskRepository] in the app, a fake in unit tests. */
+interface InboxTasks {
+    suspend fun openTasks(): List<Task>
+
+    /** Saves a new task through every M1/M2/M3 hook; returns its id. */
+    suspend fun add(task: Task): Long
+
+    suspend fun deleteIfUntouched(id: Long): Boolean
+}
+
+private class TaskRepositoryInbox(private val tasks: TaskRepository) : InboxTasks {
+    override suspend fun openTasks(): List<Task> = tasks.observeOpenTasks().first()
+
+    override suspend fun add(task: Task): Long = tasks.add(task)
+
+    override suspend fun deleteIfUntouched(id: Long): Boolean = tasks.deleteIfUntouched(id)
+}

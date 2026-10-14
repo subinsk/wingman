@@ -114,4 +114,12 @@ class RestorePlanTest {
         val plan = planRestore(emptyList(), emptyList(), orphan, RestoreMode.REPLACE, now)
         assertFalse(plan.completions.any { it.taskId == 99L })
     }
+
+    @Test
+    fun `replace unlinks suggestions from their tasks, merge leaves them linked`() {
+        // B7: replace deletes every task and reuses ids, so suggestions.taskId is cleared in the same transaction.
+        assertTrue(planRestore(here, emptyList(), backup, RestoreMode.REPLACE, now).unlinkSuggestions)
+        assertTrue(planRestore(emptyList(), emptyList(), DataSnapshot(emptyList(), emptyList(), null), RestoreMode.REPLACE, now).unlinkSuggestions)
+        assertFalse(planRestore(here, emptyList(), backup, RestoreMode.MERGE, now).unlinkSuggestions)
+    }
 }

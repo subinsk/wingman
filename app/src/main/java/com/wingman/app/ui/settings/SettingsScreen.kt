@@ -26,6 +26,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Rect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -80,13 +82,23 @@ fun SettingsScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.import(uri)
     }
-    // Opened from Gmail's "sign in again" notification: bring its section into view, once.
+    // Opened from Gmail's "sign in again" notification: bring its section into view, once, with its heading at the
+    // top. The sections above fill in a moment later (model rows, permission states), so wait for the layout to
+    // settle first (at most about a second), or the section ends up half below the fold.
+    val scroll = rememberScrollState()
     val gmailInView = remember { BringIntoViewRequester() }
     val currentOnScrolled by rememberUpdatedState(onScrolled)
     LaunchedEffect(scrollTo) {
         if (scrollTo == SettingsSection.GMAIL) {
-            withFrameNanos { }
-            gmailInView.bringIntoView()
+            var last = -1
+            for (attempt in 0 until 10) {
+                withFrameNanos { }
+                delay(100)
+                if (scroll.maxValue == last) break
+                last = scroll.maxValue
+            }
+            // Taller than the screen, so the scroll lines its top edge up with the top (see BringIntoViewSpec).
+            gmailInView.bringIntoView(Rect(0f, 0f, 1f, BRING_TO_TOP_HEIGHT))
             currentOnScrolled()
         }
     }
@@ -101,7 +113,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(bottom = innerPadding.calculateBottomPadding())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -366,3 +378,6 @@ private fun NavRow(label: String, onClick: () -> Unit) {
         }
     }
 }
+
+/** A height no screen reaches: bringing a rect this tall into view aligns its top with the top of the viewport. */
+private const val BRING_TO_TOP_HEIGHT = 100_000f

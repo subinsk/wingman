@@ -79,9 +79,12 @@ private val LABEL_LINE = Regex(
 private val NO_SPEECH = Regex(
     """^(?:no[ _]speech(?: detected)?|silence|inaudible|no audio|nothing|none|""" +
         // Assistant-style acknowledgements the model gives a silent clip.
-        """(?:(?:okay|ok|sure)[,.!]?\s*)?(?:i['’]?m ready|i['’]?m listening|go ahead)|""" +
-        """please (?:provide|share|play|send) the audio|""" +
-        """(?:there is|there's) no (?:speech|audio)(?: in (?:the|this) audio)?|the audio is (?:silent|empty))$""",
+        """(?:(?:okay|ok|sure|alright|all right)[,.!]?\s*)?""" +
+        """(?:(?:i['’]?m|i am) (?:ready|listening)(?: to transcribe| when you are)?|go ahead|ready)|""" +
+        """(?:please )?(?:provide|share|play|send|upload) the audio(?: file| clip| recording)?|""" +
+        """no words (?:are|were) spoken|""" +
+        """(?:there is|there's|there was) no (?:speech|audio)(?: in (?:the|this) (?:audio|clip|recording))?|""" +
+        """the audio is (?:silent|empty))$""",
     RegexOption.IGNORE_CASE,
 )
 

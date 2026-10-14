@@ -101,15 +101,22 @@ val BRIEF_CATCH_UP: Duration = Duration.ofHours(3)
  * When the next brief should go out, for a brief set at [time] in [zone]:
  * - today at [time] if that's still ahead;
  * - **now** if today's time passed less than [BRIEF_CATCH_UP] ago and today's brief hasn't gone out
- *   ([lastPostedOn] isn't today), so a reboot or force-stop around 08:00 doesn't lose the day's brief;
+ *   ([lastPostedOn] isn't today) and wasn't skipped by a settings change ([skippedOn], see
+ *   [briefHandledDayOnChange]), so a reboot or force-stop around 08:00 doesn't lose the day's brief;
  * - otherwise tomorrow at [time]. A time that doesn't exist that day (a DST gap) moves forward, as
  *   [ZonedDateTime.of] does.
  */
-fun nextBriefAt(now: Instant, zone: ZoneId, time: LocalTime, lastPostedOn: LocalDate?): Instant {
+fun nextBriefAt(
+    now: Instant,
+    zone: ZoneId,
+    time: LocalTime,
+    lastPostedOn: LocalDate?,
+    skippedOn: LocalDate? = null,
+): Instant {
     val local = now.atZone(zone)
     val todayAt = ZonedDateTime.of(local.toLocalDate(), time, zone).toInstant()
     if (todayAt.isAfter(now)) return todayAt
-    val postedToday = lastPostedOn == local.toLocalDate()
+    val postedToday = lastPostedOn == local.toLocalDate() || skippedOn == local.toLocalDate()
     if (!postedToday && Duration.between(todayAt, now) < BRIEF_CATCH_UP) return now
     return ZonedDateTime.of(local.toLocalDate().plusDays(1), time, zone).toInstant()
 }
@@ -124,13 +131,20 @@ data class BriefDelivery(val day: LocalDate, val post: Boolean)
  * The brief's alarm was set for [scheduledAt] and is being handled at [now]. The day it counts for is the day it
  * was **scheduled** for, not the day it arrived: a 22:00 brief that the phone's sleep held back until 07:00 mustn't
  * use up tonight's. It's posted unless that day's already went out or it's more than [BRIEF_STALE_AFTER] late
- * (an evening brief at breakfast helps nobody). A missing or future [scheduledAt] (the clock moved back) means now.
+ * (an evening brief at breakfast helps nobody), or that day was skipped by a settings change ([skippedOn]). A
+ * missing or future [scheduledAt] (the clock moved back) means now.
  */
-fun briefDelivery(scheduledAt: Instant?, now: Instant, zone: ZoneId, lastPostedOn: LocalDate?): BriefDelivery {
+fun briefDelivery(
+    scheduledAt: Instant?,
+    now: Instant,
+    zone: ZoneId,
+    lastPostedOn: LocalDate?,
+    skippedOn: LocalDate? = null,
+): BriefDelivery {
     val due = scheduledAt?.takeIf { !it.isAfter(now) } ?: now
     val day = due.atZone(zone).toLocalDate()
     val fresh = Duration.between(due, now) <= BRIEF_STALE_AFTER
-    return BriefDelivery(day, post = fresh && lastPostedOn != day)
+    return BriefDelivery(day, post = fresh && lastPostedOn != day && skippedOn != day)
 }
 
 /**
@@ -138,6 +152,11 @@ fun briefDelivery(scheduledAt: Instant?, now: Instant, zone: ZoneId, lastPostedO
  * If [time] has already passed today, today counts as handled (the brief starts tomorrow), and that has to be
  * *stored*, or the next re-arm with catch-up (app start, boot, the daily sweep) would see "not sent today" within
  * [BRIEF_CATCH_UP] and post it at once. A time still ahead today needs nothing.
+ *
+ * Stored apart from the day a brief was really posted (it's `skippedOn` for [nextBriefAt] and [briefDelivery]) and
+ * replaced on every change: switching on at 09:00 with an 08:00 brief skips today, and then moving it to 10:00
+ * (still ahead) clears the skip, so today's brief goes out at 10:00. A brief that really went out today is never
+ * sent twice, whatever the time is moved to.
  */
 fun briefHandledDayOnChange(now: Instant, zone: ZoneId, time: LocalTime): LocalDate? {
     val local = now.atZone(zone)

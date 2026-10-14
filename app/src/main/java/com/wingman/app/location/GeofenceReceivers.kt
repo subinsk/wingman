@@ -12,8 +12,8 @@ import com.google.android.gms.location.GeofenceStatusCodes
 import com.google.android.gms.location.GeofencingEvent
 import com.wingman.app.data.TaskRepository
 import com.wingman.app.domain.LocationTrigger
-import com.wingman.app.domain.TaskStatus
 import com.wingman.app.domain.location.FenceSpec
+import com.wingman.app.domain.location.locationPingEndsSnooze
 import com.wingman.app.domain.location.shouldNotifyFence
 import com.wingman.app.reminders.ReminderNotifier
 import com.wingman.app.reminders.runAsync
@@ -126,7 +126,7 @@ class LocationReminderHandler @Inject constructor(
         val shown = notifier.showLocation(task!!, trigger, clock.instant(), LocationIntents.nextVisit(context, taskId))
         prefs.edit { putLong(taskId.toString(), now) }
         Log.i(TAG, "Location reminder for task $taskId shown: $shown")
-        if (task.status == TaskStatus.SNOOZED) {
+        if (locationPingEndsSnooze(task, now)) {
             repository.markReminded(taskId, clock.instant())
             widgetUpdater.refreshQuietly()
         }
