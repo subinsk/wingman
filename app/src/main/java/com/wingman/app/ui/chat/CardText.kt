@@ -54,6 +54,17 @@ const val MEMORY_FALLBACK_TEXT = "I can't find that in what you've ticked off so
 const val TIMEOUT_TEXT = "That took too long. Try again?"
 const val BACKGROUND_STOP_TEXT = "I stopped when you left the app. Send it again when you're back, or use the form."
 
+// General chat
+const val TRIMMED_TEXT = "Older messages trimmed"
+const val STOPPED_NOTE = "Stopped."
+const val TIME_CAP_NOTE = "I ran out of time there. Ask me to carry on?"
+const val BACKGROUND_CHAT_NOTE = "I stopped when you left the app."
+const val LOST_THREAD_NOTE = "I lost my train of thought there. Try asking again?"
+const val STOPPED_EMPTY_TEXT = "Okay, stopped."
+const val EMPTY_REPLY_TEXT = "I've got nothing on that one. Try asking another way?"
+const val BACKGROUND_CHAT_TEXT = "I stopped when you left the app. Ask me again when you're back."
+const val CHAT_INTRO = "Tell me what's coming up, like \"pay rent on the 5th every month\", or ask me anything."
+
 private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val DAY_MONTH_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val WEEKDAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)

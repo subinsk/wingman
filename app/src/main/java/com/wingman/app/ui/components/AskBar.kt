@@ -94,6 +94,8 @@ fun AskBar(
     micEnabled: Boolean = true,
     /** A line above the field, e.g. "From voice, check it before sending." */
     hint: String? = null,
+    /** While a chat reply is coming: Send becomes Stop, which calls this. */
+    onStop: (() -> Unit)? = null,
 ) {
     val canSend = enabled && sendEnabled && value.isNotBlank()
     // The field keeps its own cursor; when the text is changed from outside (a voice transcript, a cleared draft) the
@@ -129,7 +131,25 @@ fun AskBar(
             },
         )
         if (onMic != null) MicButton(enabled = enabled && micEnabled, onClick = onMic)
-        SendButton(enabled = canSend, onClick = onSend)
+        if (onStop != null) StopButton(onClick = onStop) else SendButton(enabled = canSend, onClick = onSend)
+    }
+}
+
+/** Stop in Send's place while a chat reply streams in: a violet button with a square. */
+@Composable
+private fun StopButton(onClick: () -> Unit) {
+    val source = rememberPressSource()
+    val haptics = rememberHaptics()
+    IconButton(
+        onClick = {
+            haptics.tick()
+            onClick()
+        },
+        modifier = Modifier.pressScale(source, PRESS_SCALE_SMALL).size(48.dp),
+        interactionSource = source,
+        colors = IconButtonDefaults.iconButtonColors(containerColor = Violet, contentColor = Color.White),
+    ) {
+        Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop")
     }
 }
 

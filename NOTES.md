@@ -22,6 +22,8 @@ Decisions made while building, and things to do by hand on the phone.
 - **M5 (polish)** — done: dark theme, motion system (transitions, press feedback, complete animation, list
   animations, skeletons, typing dots), splash, launcher/monochrome/notification icons from the head, empty and
   error states, "Waking up Wingman…", timeout retry, Undo everywhere, accessibility and large-font fixes.
+- **General chat** (2 Nov 2026) — Chat also answers ordinary questions: a code router picks task or chat per message,
+  Gemma replies stream into markdown bubbles with Stop/Copy/New chat/Just chat. See "General chat" below.
 - **v2 core (backend)** — done: voice recorder + Gemma transcription, share-sheet trampoline, morning brief,
   encrypted backup/restore, app lock. UI wiring pending (checklist in "v2 core" below).
 - **v3 (backend, no photos)** — done: DB v3 (location columns, `suggestions`, `embeddings`), "Wingman noticed"
@@ -773,6 +775,75 @@ show the confirmation card for every action.
 - **Settings → AI model:** a third row "Search by meaning" (EmbeddingGemma 2): on the phone / not imported, Remove
   (confirmed: "goes back to matching titles"), "Switched off after a crash" with **Reset** (`resetCrashGuard`). The
   existing Import button takes the file (the importer recognises it).
+
+## General chat (ordinary questions, `ai/chat`)
+
+Chat also answers ordinary questions ("Explain SIP vs FD", "write a haiku", "15% of 2400"), not just task commands.
+Chat replies are only shown: they never write to the DB, make cards or schedule anything.
+
+- **Router** (`ai/chat/ChatRouter.kt`, plain Kotlin, no model call, `ChatRouterTest`: 46 task and 46 chat examples in
+  English and Hinglish, plus edge cases). It picks TASK or CHAT for each message, checking in this order:
+  1. a follow-up to a pending clarify question → TASK;
+  2. plain arithmetic ("add 25 and 17", "what is 15% of 2400?") → CHAT, even though it uses a task verb;
+  3. a task query (due, overdue, pending, upcoming, baaki, "when did I…", "what's on", "what do I have", "my tasks/list/
+     bills") → TASK;
+  4. anything the v4.1 resolver reads (`NumberWords.digitize` then `Resolver.resolve`: dates, past dates, a time,
+     repeat rule, repeat start, a month phrase or lead time) → TASK. "Good morning/night" are taken out first, so a
+     greeting isn't a time;
+  5. a title overlap with an open task (`TaskMatcher.candidates`, the pipeline's R8 rule) → TASK;
+  6. a task verb (remind, add, pay/paid, bill, done, snooze, move, postpone, reschedule, delete, cancel, expire, renew,
+     mark, completed, recharge, to-do, ho gaya, bhar diya, kar diya, khatam, yaad dila…, "remember to", "don't let me
+     forget", "book" used as a verb, not "a good book" or "books") → TASK, *unless* the message is a how/what/why
+     question ("how do I cancel my Netflix subscription?", "explain how an electricity bill is calculated", "kaise",
+     "kya hota hai") → CHAT. A date, a query word or a matching task still makes such a question TASK (steps 3–5 come
+     first);
+  7. a short errand of up to 7 words, not a question ("buy milk", "call the plumber", "doctor ke paas jana hai") → TASK;
+  8. anything else → CHAT.
+  If any task signal is there, the answer is TASK, because the task path is guarded by cards (a wrong TASK costs a
+  tap; a wrong CHAT loses a reminder). Known mis-routes: "who was the 1st prime minister" and "tips for a morning
+  walk" go to TASK (a date or time word). The escape hatches are the pills below and **Just chat**.
+- **Engine** (`ModelManager.chat`, additive; `ai/chat/ChatEngine.kt` binds it, with a canned streamed reply under
+  Debug → "Use fake AI"). One persistent multi-turn LiteRT-LM `Conversation` per chat session: a system prompt in
+  Wingman's voice with today's date (`chatSystemPrompt`: offline, no internet or current info, honest when unsure,
+  concise, light markdown, can't change tasks so suggest "remind me…", match English/Hinglish), the sampler
+  `topK 64, topP 0.95, temperature 0.7`, thinking off, `maxOutputToken = 512`.
+  - **Streaming** uses the callback form of `sendMessageAsync`. The llm thread blocks on `onDone`/`onError`, so
+    chat stays serialized with parsing on the one thread under the one lock. Cancelling a Flow wouldn't stop native
+    generation, so it isn't used. **Stop** cancels the reply's coroutine, which calls `cancelProcess()` through
+    `GuardedCall`; the text so far stays, with "Stopped." under it.
+  - The same rules as task parsing: foreground only (going to the background stops a reply, keeping what came,
+    "I stopped when you left the app."), stuck detection (20 s after `cancelProcess()`), and the 500-character input
+    cap. The first token must come within 45 s on the GPU or 120 s on the CPU (else "That took too long. Try
+    again?" with Try again). The whole reply is capped at 150 s on the GPU or 300 s on the CPU; at the cap it stops
+    and keeps the text ("I ran out of time there…"). A GPU failure or timeout before the first token moves the run
+    to the CPU, as for tasks.
+  - **One conversation at a time:** a chat message closes the parser's prewarmed conversation, and a parse or a voice
+    clip closes the chat one. The chat conversation is reused while its `conversationId` and turn count match the
+    request. Otherwise (a task message in between, a stopped or failed reply, a trim, New chat, a new screen) it is
+    rebuilt from the system prompt plus the history as `initialMessages`, which costs a re-prefill. A load for chat
+    doesn't prewarm the parser.
+  - The task parser is unchanged: a fresh greedy conversation per call, and its prewarm after each parse.
+- **History budget** (`ChatSession`, in memory with the ViewModel; nothing new on disk). The estimate is about 4
+  characters a token plus 8 per turn, or LiteRT-LM's `tokenCount` after the last reply if that's higher. The
+  budget is 4,096 − 512 (reply) − 256 (margin) = 3,328 tokens. Over it, the conversation restarts from the system
+  prompt and the last 4 turns (fewer if they still don't fit), and a quiet "Older messages trimmed" line shows.
+  **New chat** (the + in the top bar) clears the screen and the history and frees the conversation.
+- **UI** (`ui/chat`): chat replies are Wingman bubbles. The typing dots show first, then the bubble streams in and
+  the list follows it while you're at the bottom. Send becomes a violet **Stop** while a chat reply is on its way.
+  Long-press a reply for **Copy** (plain text, markdown removed). The light markdown parser (`Markdown.kt`, pure,
+  `MarkdownTest`) handles bold, italics, `code`, code blocks (also an unclosed one mid-stream), bullet and numbered
+  lists (one level of nesting), and headings as bold lines; stray `*`, snake_case and an unclosed `**` stay as
+  written. The top bar has a **Just chat** toggle (off by default; on sends every message to chat). A clarify
+  question from the task pipeline gets an **Ask as a question instead** pill (it sends that message to chat and
+  drops the question). A finished chat reply gets a **Make it a task** pill (it sends the user's message through the
+  parser, which ends in the usual card).
+- **Voice:** a transcript in the input bar is routed the same way when it's sent.
+- **Action log:** one row per chat message with `inputText = ""`, no outputs or errors, `finalAction = "chat"`, and
+  `parsedOk` true only when the reply finished. No message text and no model text is stored.
+- **Home:** the placeholder was already "Ask Wingman anything…". With the model there's a new chip, **Explain SIP vs
+  FD**, which opens Chat and gets routed to chat.
+- **Not checked on a device yet:** the streaming speed, GPU vs CPU first-token times, Stop latency, and
+  whether `getTokenCount()` reports the whole conversation (the budget falls back to the character estimate if not).
 
 ## v2 core (backend; the UI is wired separately)
 

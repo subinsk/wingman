@@ -9,6 +9,7 @@ import com.wingman.app.ai.AiSettings
 import com.wingman.app.ai.ModelFiles
 import com.wingman.app.ai.ModelManager
 import com.wingman.app.ai.QueryFilter
+import com.wingman.app.ai.chat.ChatEngine
 import com.wingman.app.ai.embed.MemoryAnswerer
 import com.wingman.app.data.ActionLog
 import com.wingman.app.ui.components.ModelStatus
@@ -51,6 +52,7 @@ class ChatViewModel @Inject constructor(
     private val recorder: VoiceRecorder,
     private val voiceParser: VoiceParser,
     memoryAnswerer: MemoryAnswerer,
+    private val chatEngine: ChatEngine,
 ) : ViewModel() {
 
     // "When did I last…" goes to v3's history answerer instead of the model.
@@ -59,7 +61,8 @@ class ChatViewModel @Inject constructor(
         override suspend fun answer(message: String) = memoryAnswerer.answer(message)
     }
 
-    private val controller = ChatController(viewModelScope, parser, tasks, actionLog, clock, memory = memory)
+    // General chat: ordinary questions go to the chat model (routed per message, or all with "Just chat").
+    private val controller = ChatController(viewModelScope, parser, tasks, actionLog, clock, memory = memory, chat = chatEngine)
 
     val state: StateFlow<ChatState> = controller.state
     val events: Flow<ChatEvent> = controller.events
@@ -124,7 +127,7 @@ class ChatViewModel @Inject constructor(
      * [stopVoice] ends it early and keeps what was said; [cancelVoice] (leaving the screen) throws it away.
      */
     fun startVoice() {
-        if (voiceJob?.isActive == true || state.value.thinking) return
+        if (voiceJob?.isActive == true || state.value.busy) return
         _voiceFailure.value = null
         voiceJob = viewModelScope.launch {
             try {
@@ -160,6 +163,16 @@ class ChatViewModel @Inject constructor(
         _voiceFailure.value = null
     }
     fun retry(itemId: Long) = controller.retry(itemId)
+    fun stop() = controller.stop()
+    fun newChat() = controller.newChat()
+    fun setJustChat(on: Boolean) = controller.setJustChat(on)
+    fun askAsChat(itemId: Long) = controller.askAsChat(itemId)
+    fun makeTask(itemId: Long) = controller.makeTask(itemId)
+
+    override fun onCleared() {
+        // The chat history goes with the screen; free the model's chat conversation too.
+        chatEngine.release()
+    }
     fun confirm(cardId: Long) = controller.confirm(cardId)
     fun cancel(cardId: Long) = controller.cancel(cardId)
     fun edit(cardId: Long) = controller.edit(cardId)

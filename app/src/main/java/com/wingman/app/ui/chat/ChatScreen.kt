@@ -1,6 +1,7 @@
 package com.wingman.app.ui.chat
 
 import android.Manifest
+import android.content.ClipData
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -25,6 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,8 +47,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,6 +61,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,6 +75,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -89,6 +98,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wingman.app.R
 import com.wingman.app.ui.components.ASK_PLACEHOLDER
 import com.wingman.app.ui.components.AskBar
+import com.wingman.app.ui.components.ChoiceChip
 import com.wingman.app.ui.components.LocalAppMessages
 import com.wingman.app.ui.components.ModelStatus
 import com.wingman.app.ui.components.NO_MODEL_PLACEHOLDER
@@ -119,6 +129,9 @@ import com.wingman.app.ui.theme.Overdue
 import com.wingman.app.ui.theme.SoftViolet
 import com.wingman.app.ui.theme.Violet
 import com.wingman.app.voice.MicPermissionException
+import androidx.compose.foundation.gestures.scrollBy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import com.wingman.app.ui.theme.VioletPressed
 
 /**
@@ -233,6 +246,17 @@ fun ChatScreen(
     LaunchedEffect(itemCount) {
         if (itemCount > 0) listState.animateScrollToItem(itemCount) // +1 for the intro bubble
     }
+    // A chat reply grows as it streams: keep its end in view while the list is at the bottom.
+    LaunchedEffect(listState) {
+        snapshotFlow { (state.items.lastOrNull() as? ChatItem.Reply)?.takeIf { it.streaming }?.text?.length }
+            .distinctUntilChanged()
+            .collect { length ->
+                if (length == null) return@collect
+                val info = listState.layoutInfo
+                val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: return@collect
+                if (lastVisible >= info.totalItemsCount - 2) listState.scrollBy(STREAM_SCROLL_PX)
+            }
+    }
 
     Scaffold(
         containerColor = Ground,
@@ -242,6 +266,20 @@ fun ChatScreen(
                 subtitle = "Runs on your phone",
                 showAvatar = true,
                 onBack = onBack,
+                actions = {
+                    if (aiReady) {
+                        // Off by default: each message is routed. On: everything goes to the chat model.
+                        ChoiceChip(
+                            text = "Just chat",
+                            selected = state.justChat,
+                            onClick = { viewModel.setJustChat(!state.justChat) },
+                            toggle = true,
+                        )
+                        IconButton(onClick = viewModel::newChat, enabled = !(state.thinking && !state.generating)) {
+                            Icon(painterResource(R.drawable.ic_plus), contentDescription = "New chat", tint = Ink)
+                        }
+                    }
+                },
             )
         },
         snackbarHost = { WingmanSnackbarHost(messages.hostState) },
@@ -278,9 +316,10 @@ fun ChatScreen(
                         },
                         hint = if (draftFromVoice && draft.isNotBlank()) "From voice, check it before sending." else null,
                         onMic = requestVoice,
-                        micEnabled = aiReady && !state.thinking,
+                        micEnabled = aiReady && !state.busy,
                         enabled = aiReady,
-                        sendEnabled = !state.thinking,
+                        sendEnabled = !state.busy,
+                        onStop = if (state.generating) viewModel::stop else null,
                         placeholder = if (aiReady) ASK_PLACEHOLDER else NO_MODEL_PLACEHOLDER,
                         focusRequester = inputFocus,
                     )
@@ -298,7 +337,7 @@ fun ChatScreen(
                 if (aiReady && modelStatus == ModelStatus.STUCK) {
                     WingmanBubble(STUCK_TEXT)
                 } else if (aiReady) {
-                    WingmanBubble("Tell me what's coming up, like \"pay rent on the 5th every month\".")
+                    WingmanBubble(CHAT_INTRO)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         WingmanBubble(
@@ -322,7 +361,7 @@ fun ChatScreen(
                     is ChatItem.User -> Box(arrive) { UserBubble(item.text, fromVoice = item.fromVoice) }
                     is ChatItem.Wingman -> Column(arrive, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         WingmanBubble(item.text)
-                        if (item.retry != null || item.formTitle != null) {
+                        if (item.retry != null || item.formTitle != null || item.chatInstead != null) {
                             FlowRow(
                                 modifier = Modifier.padding(start = 40.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -331,7 +370,17 @@ fun ChatScreen(
                                     PillButton(
                                         text = "Try again",
                                         onClick = { viewModel.retry(item.id) },
-                                        enabled = !state.thinking,
+                                        enabled = !state.busy,
+                                        height = 40.dp,
+                                        textStyle = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                                if (item.chatInstead != null) {
+                                    PillButton(
+                                        text = "Ask as a question instead",
+                                        onClick = { viewModel.askAsChat(item.id) },
+                                        enabled = !state.busy,
+                                        kind = PillKind.Outline,
                                         height = 40.dp,
                                         textStyle = MaterialTheme.typography.labelMedium,
                                     )
@@ -349,6 +398,13 @@ fun ChatScreen(
                         }
                     }
                     is ChatItem.Answer -> Box(arrive) { AnswerBubble(item.answer) }
+                    is ChatItem.Reply -> ReplyBubble(
+                        item = item,
+                        busy = state.busy,
+                        onMakeTask = { viewModel.makeTask(item.id) },
+                        modifier = arrive,
+                    )
+                    is ChatItem.Notice -> NoticeLine(item.text, arrive)
                     is ChatItem.Card -> ProposalCard(
                         item = item,
                         onConfirm = {
@@ -379,7 +435,7 @@ fun ChatScreen(
                             }
                             if (problem.retry) {
                                 PillButton(text = "Try again", onClick = requestVoice, height = 40.dp,
-                                    textStyle = MaterialTheme.typography.labelMedium, enabled = !state.thinking)
+                                    textStyle = MaterialTheme.typography.labelMedium, enabled = !state.busy)
                             }
                             PillButton(text = "Type instead", onClick = viewModel::dismissVoiceFailure,
                                 kind = PillKind.Outline, height = 40.dp, textStyle = MaterialTheme.typography.labelMedium)
@@ -429,6 +485,69 @@ private fun WingmanBubble(text: String) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
+}
+
+/**
+ * A general-chat reply: light markdown in a Wingman bubble, growing as it streams. Long-press for Copy (plain text).
+ * When it's done, a "Make it a task" pill sends the user's message through the task pipeline instead.
+ */
+@Composable
+private fun ReplyBubble(item: ChatItem.Reply, busy: Boolean, onMakeTask: () -> Unit, modifier: Modifier = Modifier) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WingmanRow {
+            Box {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 300.dp)
+                        .clip(WingmanShape)
+                        .background(CardSurface)
+                        .combinedClickable(onLongClickLabel = "Copy", onLongClick = { menu = true }, onClick = {})
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MarkdownText(item.text)
+                    item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Copy", style = MaterialTheme.typography.bodyLarge) },
+                        onClick = {
+                            menu = false
+                            val plain = Markdown.plainText(Markdown.parse(item.text))
+                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Wingman", plain))) }
+                        },
+                    )
+                }
+            }
+        }
+        if (!item.streaming && item.offerTask) {
+            Row(Modifier.padding(start = 40.dp)) {
+                PillButton(
+                    text = "Make it a task",
+                    onClick = onMakeTask,
+                    enabled = !busy,
+                    kind = PillKind.Outline,
+                    height = 40.dp,
+                    textStyle = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
+
+/** A quiet centred line in the flow ("Older messages trimmed"). */
+@Composable
+private fun NoticeLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = Muted,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth().padding(vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -578,6 +697,9 @@ private fun BouncingDots(reduce: Boolean, color: Color) {
 }
 
 private const val DOTS_CYCLE_MS = 1100
+
+/** More than any one chunk adds; the list clamps it at the end. */
+private const val STREAM_SCROLL_PX = 10_000f
 
 /** The confirmation card from Chat.html, inside Wingman's reply flow (indented past the avatar). */
 @Composable

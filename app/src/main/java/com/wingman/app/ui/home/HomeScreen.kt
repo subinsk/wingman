@@ -288,6 +288,8 @@ fun HomeScreen(
                         QuestionChip(WEEK_QUESTION) { onAskQuery(WEEK_QUESTION, QueryFilter.DUE_THIS_WEEK) }
                         // Answered from the completion history (v3), no model needed.
                         QuestionChip(MEMORY_QUESTION) { onAsk(MEMORY_QUESTION) }
+                        // General chat (needs the model): routed to the chat model like any question.
+                        if (state.aiReady) QuestionChip(CHAT_EXAMPLE) { onAsk(CHAT_EXAMPLE) }
                         QuestionChip("Add a bill", onAddBill)
                         QuestionChip("Add a task", onAddTask)
                     }
@@ -299,6 +301,7 @@ fun HomeScreen(
 
 private const val WEEK_QUESTION = "What's due this week?"
 private const val MEMORY_QUESTION = "When did I last pay electricity?"
+private const val CHAT_EXAMPLE = "Explain SIP vs FD"
 
 @Composable
 private fun QuestionChip(text: String, onClick: () -> Unit) {

@@ -18,9 +18,18 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ModelInfo
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.wingman.app.ai.chat.CHAT_MAX_OUTPUT_TOKENS
+import com.wingman.app.ai.chat.CHAT_TEMPERATURE
+import com.wingman.app.ai.chat.CHAT_TOP_K
+import com.wingman.app.ai.chat.CHAT_TOP_P
+import com.wingman.app.ai.chat.ChatEnd
+import com.wingman.app.ai.chat.ChatReply
+import com.wingman.app.ai.chat.ChatRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -45,7 +54,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -106,6 +118,9 @@ private sealed interface Turn {
  *   [MAX_OUTPUT_TOKENS] out. The next conversation is created ahead of time with the system prompt prefilled.
  * - Voice ([generateAudio]): the engine is created with `audioBackend = Backend.CPU()` when the model file has an
  *   audio encoder (`ModelInfo`; E2B and E4B do). Same thread, lock, timeouts, cancel and background rules as text.
+ * - General chat ([chat]): one persistent multi-turn conversation, streamed, with its own sampler; same thread, lock,
+ *   timeouts, cancel and background rules. A parse or a clip closes it (one conversation at a time) and the next chat
+ *   message rebuilds it from the history it carries.
  * - Cancelling the caller calls `cancelProcess()` ([GuardedCall], so it can't race the conversation's close); a
  *   reply over the backend's timeout is cancelled the same way. If native code still doesn't return, the engine is
  *   abandoned ([EngineState.Stuck]) instead of blocking every later call.
@@ -134,6 +149,13 @@ class ModelManager @Inject constructor(
     private var engine: Engine? = null
     private var warm: Conversation? = null
     private var warmSystem: String? = null
+
+    // General chat: the one persistent chat conversation, the request's conversation it holds
+    // ([ChatRequest.conversationId]) and how many finished turns are in it. One conversation at a time: a parse or a
+    // clip closes it, and the next chat message rebuilds it from the history it carries.
+    private var chatConv: Conversation? = null
+    private var chatConvId: Long = -1
+    private var chatConvTurns: Int = -1
 
     /** The model whose GPU engine hasn't given a good reply yet (its first native calls may still crash). */
     @Volatile
@@ -232,6 +254,47 @@ class ModelManager @Inject constructor(
         }
     }
 
+    // ---- General chat (additive; ai/chat) ----
+
+    /**
+     * One streamed reply in the persistent chat conversation. Same llm thread, lock, foreground rule, input cap,
+     * [GuardedCall] cancel and stuck detection as [generate]; the chat sampler (temperature 0.7, top-p 0.95, at most
+     * [CHAT_MAX_OUTPUT_TOKENS] out) instead of the parser's greedy one. The live conversation is reused while the
+     * request's conversation id and turn count match; otherwise it's rebuilt from the request's system prompt and
+     * history. Limits: the first token within the backend's limit (GPU 45 s, CPU 120 s, else [ModelTimeoutException]);
+     * the whole reply within [CHAT_GPU_TOTAL_MS] / [CHAT_CPU_TOTAL_MS], after which it's stopped and what came so far
+     * is returned as [ChatEnd.TIME_CAP]. A GPU that fails or times out before the first token moves the run to the CPU,
+     * as for tasks. [onPartial] gets the text so far, on a native thread. Cancelling the caller (Stop) calls
+     * `cancelProcess()`: cancelling a Flow wouldn't stop native generation, so the callback API is used.
+     */
+    suspend fun chat(request: ChatRequest, onPartial: (String) -> Unit): ChatReply = withContext(Dispatchers.IO) {
+        if (request.message.length > MAX_INPUT_CHARS) throw AiUnavailableException("That message is too long for me.")
+        lock.withLock {
+            val used = ensureLoaded(prewarmParser = false)
+            val streamed = AtomicBoolean(false)
+            try {
+                chatOn(used, request, onPartial, streamed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Only before any text: a half-streamed reply can't be quietly redone elsewhere.
+                if (used != AiBackend.GPU || !isGpuBackendFailure(e) || stuck || streamed.get()) throw e
+                Log.w(TAG, "GPU chat reply failed; switching to CPU", e)
+                gpuFailedThisRun = true
+                _stats.update { it.copy(gpuNote = "GPU failed on a reply: ${e.message ?: e.javaClass.simpleName}") }
+                closeEngine()
+                val retry = ensureLoaded(prewarmParser = false)
+                chatOn(retry, request, onPartial, streamed)
+            }
+        }
+    }
+
+    /** Frees the chat conversation (a new chat, Chat closed). It runs after whatever is already on the llm thread. */
+    fun releaseChat() {
+        if (stuck) return
+        executor.execute { closeChatConversation() }
+    }
+
     /** Releases the engine (Debug → Unload, going to the background, removing a model). */
     suspend fun unload() {
         withUnloaded { }
@@ -294,7 +357,8 @@ class ModelManager @Inject constructor(
 
     // ---- under [lock], off the main thread ----
 
-    private suspend fun ensureLoaded(): AiBackend {
+    /** [prewarmParser]: after a load, prefill the parser's conversation (not for chat, which would only close it). */
+    private suspend fun ensureLoaded(prewarmParser: Boolean = true): AiBackend {
         if (stuck) throw EngineStuckException()
         val spec = files.activeSpec
         val current = backend
@@ -327,7 +391,7 @@ class ModelManager @Inject constructor(
         firstReplyPending = true
         _state.value = EngineState.Ready(loaded)
         refreshMemory()
-        prewarm(systemPromptGuess())
+        if (prewarmParser) prewarm(systemPromptGuess())
         return loaded
     }
 
@@ -399,6 +463,7 @@ class ModelManager @Inject constructor(
         val done = CompletableDeferred<Unit>()
         executor.execute {
             try {
+                closeChatConversation()
                 warm?.let { runCatching { it.close() } }
                 warm = null
                 warmSystem = null
@@ -480,6 +545,8 @@ class ModelManager @Inject constructor(
     private fun converse(turn: Turn, call: GuardedCall<Conversation>): String {
         val current = engine ?: throw AiUnavailableException("The AI model isn't loaded.")
         val system = turn.prompt.system
+        // One conversation at a time: a parse (or a clip) closes the chat's; the next chat message rebuilds it.
+        closeChatConversation()
         val conversation = when (turn) {
             is Turn.Text -> takeWarm(system) ?: current.createConversation(conversationConfig(system))
             is Turn.Audio -> {
@@ -500,6 +567,167 @@ class ModelManager @Inject constructor(
         recordSpeed(conversation)
         return reply
     }
+
+    /** Under [lock]: one chat reply on [used], with the first-token and overall limits. */
+    private suspend fun chatOn(
+        used: AiBackend,
+        request: ChatRequest,
+        onPartial: (String) -> Unit,
+        streamed: AtomicBoolean,
+    ): ChatReply {
+        if (!inForeground()) throw BackgroundedException()
+        val firstLimit = if (used == AiBackend.GPU) GPU_TIMEOUT_MS else CPU_TIMEOUT_MS
+        val totalLimit = if (used == AiBackend.GPU) CHAT_GPU_TOTAL_MS else CHAT_CPU_TOTAL_MS
+        val started = SystemClock.elapsedRealtime()
+        val firstToken = CompletableDeferred<Unit>()
+        val outcome = CompletableDeferred<ChatReply>()
+        val nativeDone = CompletableDeferred<Unit>()
+        // A reply that finished cleanly keeps its conversation for the next message; anything else closes it (a
+        // stopped or failed reply leaves the conversation in a state we can't vouch for; the next one is rebuilt).
+        val keep = AtomicBoolean(false)
+        val call = GuardedCall<Conversation>(cancelNative = { it.cancelProcess() }, closeNative = { if (!keep.get()) it.close() })
+        val task = executor.submit {
+            try {
+                if (call.cancelled) throw CancellationException("cancelled before it started")
+                liveCall = call
+                val reply = guardGpu { streamChat(request, call, firstToken, streamed, onPartial) }
+                if (reply.end == ChatEnd.DONE) keep.set(true)
+                outcome.complete(reply)
+            } catch (e: Throwable) {
+                outcome.completeExceptionally(if (call.backgrounded) BackgroundedException() else e)
+            } finally {
+                liveCall = null
+                call.close()
+                firstToken.complete(Unit)
+                nativeDone.complete(Unit)
+            }
+        }
+        try {
+            if (withTimeoutOrNull(firstLimit) { firstToken.await() } == null) {
+                stopNative(call, task, nativeDone)
+                throw ModelTimeoutException("the model took too long to answer (over ${firstLimit / 1000} s)")
+            }
+            val left = (totalLimit - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(1)
+            val reply = withTimeoutOrNull(left) { outcome.await() } ?: run {
+                // Over the overall cap mid-reply: stop it and keep what came.
+                stopNative(call, task, nativeDone)
+                outcome.await().copy(end = ChatEnd.TIME_CAP)
+            }
+            val took = SystemClock.elapsedRealtime() - started
+            _stats.update {
+                it.copy(
+                    firstResponseMs = if (firstReplyPending) it.firstResponseMs + (used to took) else it.firstResponseMs,
+                    lastResponseMs = it.lastResponseMs + (used to took),
+                )
+            }
+            firstReplyPending = false
+            refreshMemory()
+            return reply
+        } catch (e: CancellationException) {
+            // Stop, or the caller went away: cancelProcess() through the guard; a call that never started is dropped.
+            call.cancel()
+            if (task.cancel(false)) nativeDone.complete(Unit)
+            throw e
+        }
+    }
+
+    /** cancelProcess() on [call], then waits for native code to return; if it doesn't, the engine is abandoned. */
+    private suspend fun stopNative(
+        call: GuardedCall<Conversation>,
+        task: java.util.concurrent.Future<*>,
+        nativeDone: CompletableDeferred<Unit>,
+    ) {
+        call.cancel()
+        if (task.cancel(false)) nativeDone.complete(Unit) // never started
+        val back = withContext(NonCancellable) { withTimeoutOrNull(STUCK_GRACE_MS) { nativeDone.await() } }
+        if (back == null) {
+            markStuck("a chat reply ignored cancelProcess() for ${STUCK_GRACE_MS / 1000} s")
+            throw EngineStuckException()
+        }
+    }
+
+    /**
+     * On the llm thread: the chat conversation (reused or rebuilt), one streamed reply through the callback API. The
+     * llm thread waits for `onDone`/`onError`, so nothing else runs natively meanwhile. [call] closes the
+     * conversation unless the reply finished cleanly (then it's kept in [chatConv] for the next message).
+     */
+    private fun streamChat(
+        request: ChatRequest,
+        call: GuardedCall<Conversation>,
+        firstToken: CompletableDeferred<Unit>,
+        streamed: AtomicBoolean,
+        onPartial: (String) -> Unit,
+    ): ChatReply {
+        val current = engine ?: throw AiUnavailableException("The AI model isn't loaded.")
+        dropWarm() // one conversation at a time
+        val held = chatConv
+        val reuse = held?.takeIf { chatConvId == request.conversationId && chatConvTurns == request.history.size }
+        if (reuse == null) {
+            closeChatConversation()
+        } else {
+            // Taken over by [call] for this reply; put back only if it finishes cleanly.
+            chatConv = null
+            chatConvId = -1
+            chatConvTurns = -1
+        }
+        val conversation = reuse ?: current.createConversation(chatConfig(request))
+        if (!call.attach(conversation)) throw if (call.backgrounded) BackgroundedException() else CancellationException()
+        val text = AtomicReference("")
+        val error = AtomicReference<Throwable?>(null)
+        val done = CountDownLatch(1)
+        conversation.sendMessageAsync(
+            request.message,
+            object : MessageCallback {
+                override fun onMessage(message: Message) {
+                    val piece = message.toString()
+                    if (piece.isEmpty()) return
+                    val soFar = text.updateAndGet { it + piece }
+                    streamed.set(true)
+                    firstToken.complete(Unit)
+                    runCatching { onPartial(soFar) }.onFailure { Log.w(TAG, "Chat chunk handler failed", it) }
+                }
+
+                override fun onDone() = done.countDown()
+
+                override fun onError(throwable: Throwable) {
+                    error.set(throwable)
+                    done.countDown()
+                }
+            },
+        )
+        done.await()
+        val reply = text.get()
+        if (call.backgrounded) {
+            if (reply.isBlank()) throw BackgroundedException()
+            return ChatReply(reply, ChatEnd.BACKGROUND)
+        }
+        // Stopped (Stop, a time limit): whatever came is the reply; the error is just the cancellation.
+        if (call.cancelled) return ChatReply(reply, ChatEnd.STOPPED)
+        error.get()?.let { throw it }
+        gpuUnproven = null
+        recordSpeed(conversation)
+        chatConv = conversation
+        chatConvId = request.conversationId
+        chatConvTurns = request.history.size + 1
+        return ChatReply(reply, ChatEnd.DONE, runCatching { conversation.getTokenCount() }.getOrNull())
+    }
+
+    /** On the llm thread: closes the chat conversation, if there is one. */
+    private fun closeChatConversation() {
+        chatConv?.let { runCatching { it.close() } }
+        chatConv = null
+        chatConvId = -1
+        chatConvTurns = -1
+    }
+
+    private fun chatConfig(request: ChatRequest) = ConversationConfig(
+        systemInstruction = Contents.of(request.system),
+        initialMessages = request.history.flatMap { listOf(Message.user(it.user), Message.model(it.reply)) },
+        // Some variety for conversation, unlike the parser's greedy sampler.
+        samplerConfig = SamplerConfig(topK = CHAT_TOP_K, topP = CHAT_TOP_P, temperature = CHAT_TEMPERATURE),
+        extraContext = mapOf("enable_thinking" to false),
+        maxOutputToken = CHAT_MAX_OUTPUT_TOKENS,
+    )
 
     /** Creates the next conversation now, so its system prompt is prefilled before the next message. */
     private fun prewarm(system: String?) {
@@ -584,6 +812,10 @@ class ModelManager @Inject constructor(
         const val MAX_OUTPUT_TOKENS = 256
         const val GPU_TIMEOUT_MS = 45_000L
         const val CPU_TIMEOUT_MS = 120_000L
+
+        /** A whole chat reply (first-token limits above); then it's stopped and kept as far as it got. */
+        const val CHAT_GPU_TOTAL_MS = 150_000L
+        const val CHAT_CPU_TOTAL_MS = 300_000L
 
         /** How long native code gets to return after `cancelProcess()` before the engine counts as stuck. */
         const val STUCK_GRACE_MS = 20_000L
