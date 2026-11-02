@@ -17,8 +17,8 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // LiteRT-LM only ships arm64-v8a and x86_64 natives; the phone is arm64, the emulator x86_64.

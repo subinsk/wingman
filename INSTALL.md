@@ -2,14 +2,14 @@
 
 ## 1. Install the app
 
-The signed APK is in `D:\wingman-dev\release\` (the newest `wingman-1.0.0*.apk`).
+The signed APK is in `D:\wingman-dev\release\` (the newest `wingman-1.1.0*.apk`).
 
 **With a USB cable (recommended):**
 1. Phone: Settings → About phone → tap **Build number** 7 times, then Settings → System → Developer options →
    **USB debugging** on.
 2. Plug in, accept "Allow USB debugging", then on the laptop:
    ```
-   adb install D:\wingman-dev\release\wingman-1.0.0.apk
+   adb install D:\wingman-dev\release\wingman-1.1.0.apk
    ```
 
 **Without a cable:** copy the APK to the phone (Drive, USB or Nearby Share), open it in Files, and allow
