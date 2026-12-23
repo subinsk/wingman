@@ -28,7 +28,11 @@ Open https://console.cloud.google.com/auth/overview → **Get started** (on a ne
 
 ## 3. Android OAuth clients (one per signing certificate)
 
-**Clients** → **Create client** → Application type **Android**. Do this twice:
+**Clients** → **Create client** → Application type **Android**. Do this once per key.
+
+**Building Wingman yourself?** The fingerprints below belong to the maintainer's keys and won't match your build. Get
+yours with `./gradlew signingReport` and use its SHA-1, with the package name `com.wingman.app`. The rest of this
+section, up to "You don't need a Web client", is about the maintainer's own keys.
 
 | Client name | Package name | SHA-1 certificate fingerprint |
 |---|---|---|
